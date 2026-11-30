@@ -1,6 +1,9 @@
 from datetime import date
 from decimal import Decimal
 from typing import Literal
+import hashlib
+import json
+from uuid import uuid4
 
 from pydantic import BaseModel, Field, computed_field, ConfigDict
 
@@ -42,3 +45,20 @@ class Offer(StrictModel):
     @property
     def landed_cost(self) -> Decimal:
         return self.unit_price * self.quantity + self.shipping + self.tax
+
+class Cart(StrictModel):
+    cart_id: str = Field(default_factory=lambda: uuid4().hex)
+    offers: list[Offer] = Field(min_length=1)
+    status: Literal["pending_approval", "approved", "paid", "blocked"] = "pending_approval"
+
+    @computed_field
+    @property
+    def total(self) -> Decimal:
+        return sum((offer.landed_cost for offer in self.offers), Decimal("0"))
+
+    @computed_field
+    @property
+    def content_hash(self) -> str:
+        data = [offer.model_dump(mode="json") for offer in self.offers]
+        text = json.dumps(data, sort_keys=True)
+        return hashlib.sha256(text.encode()).hexdigest()

@@ -36,17 +36,16 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 **Goal:** A clean repo and the shared data models every component will use.
 
 ### Subtasks
-- [ ] Create Git repo and Python virtual environment
-- [ ] Create folder structure: `stores/`, `agents/`, `orchestrator/`, `ui/`, `tests/`, `docs/`
-- [ ] Add `requirements.txt` (mcp, pydantic, anthropic, stripe, streamlit, pytest)
-- [ ] Store API keys in a `.env` file and add `.env` to `.gitignore`
-- [ ] Define Pydantic models in `common/schemas.py`:
-  - [ ] `Item` (query, quantity, attributes)
-  - [ ] `Budget` (amount, currency, scope)
-  - [ ] `ShoppingIntent` (items, budget, deadline, deadline_phrase, priority, missing_info)
-  - [ ] `Offer` (store, product_id, name, unit_price, quantity, shipping, tax, landed_cost, delivery_date, in_stock)
-  - [ ] `Cart` (cart_id, offers, total, content_hash, status)
-- [ ] Create `DECISIONS.md` to log design choices and reasons
+- [X] Create Git repo and Python virtual environment
+- [X] Create folder structure: `stores/`, `agents/`, `orchestrator/`, `ui/`, `tests/`, `docs/`
+- [X] Add `requirements.txt` (mcp, pydantic, anthropic, stripe, streamlit, pytest)
+- [X] Store API keys in a `.env` file and add `.env` to `.gitignore`
+- [X] Define Pydantic models in `common/schemas.py`:
+  - [X] `Item` (query, quantity, attributes)
+  - [X] `Budget` (amount, currency, scope)
+  - [X] `ShoppingIntent` (items, budget, deadline, deadline_phrase, priority, missing_info)
+  - [X] `Offer` (store, product_id, name, unit_price, quantity, shipping, tax, landed_cost, delivery_date, in_stock)
+- [X] Create `DECISIONS.md` to log design choices and reasons
 - [ ] Skim MCP docs (concepts + Python SDK quickstart)
 
 ### Deliverables
