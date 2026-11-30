@@ -1,0 +1,7 @@
+mcp
+pydantic
+anthropic
+stripe
+streamlit
+pytest
+python-dotenv
