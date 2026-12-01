@@ -24,3 +24,32 @@
 | 13 | Electric Kettle 1.7L | kitchen | Brewmaster | 34.00 | capacity: 1.7L |
 | 14 | Coffee Grinder | kitchen | Brewmaster | 45.00 | type: burr |
 | 15 | French Press 1L | kitchen | Brewmaster | 24.00 | capacity: 1L |
+
+## Store-only products
+
+### Store A only (budget, slow shipping)
+| Name | Category | Brand | Price (€) | Stock | Test purpose |
+|------|----------|-------|-----------|-------|--------------|
+| Wired Mouse Basic | computer_accessories | Logi | 6.00 | 40 | Cheap alternative when user only says "a mouse" |
+| Micro-USB Cable 1m | cables_chargers | Anko | 3.50 | 60 | Similar-name trap: must NOT match "USB-C cable" |
+| Wired Earphones | audio | Sonix | 9.00 | 30 | Budget audio option |
+| Digital Kitchen Scale | kitchen | Brewmaster | 12.00 | 25 | Kitchen item only A sells |
+| USB Desk Fan | computer_accessories | Breezo | 10.00 | 20 | Only-one-store item, in stock |
+
+### Store B only (premium, fast shipping)
+| Name | Category | Brand | Price (€) | Stock | Test purpose |
+|------|----------|-------|-----------|-------|--------------|
+| Ergonomic Vertical Mouse | computer_accessories | Logi | 49.00 | 15 | Premium alternative |
+| 4K Webcam Pro | computer_accessories | Visio | 129.00 | 10 | Higher-spec match for "4K webcam" |
+| GaN Charger 100W | cables_chargers | VoltX | 69.00 | 12 | Attribute match: "100W charger" |
+| Studio Headphones X9 | audio | Sonix | 199.00 | 8 | Exceeds most budgets: budget-rejection test |
+| Compact Espresso Machine | kitchen | Brewmaster | 249.00 | 5 | Tests the hard spending cap (M6) |
+
+### Store C only (free shipping over €50, patchy stock)
+| Name | Category | Brand | Price (€) | Stock | Test purpose |
+|------|----------|-------|-----------|-------|--------------|
+| Smart Kettle Wi-Fi 1.5L | kitchen | Brewmaster | 55.00 | 0 | Only C has it, but out of stock: system must explain why nothing is offered |
+| Noise-Cancelling Earbuds Lite | audio | Sonix | 45.00 | 1 | Low stock: request for 2 must fail the quantity check |
+| Milk Frother | kitchen | Brewmaster | 48.00 | 6 | Just below €50: alone pays shipping, with a cable gets free shipping |
+| Aluminium Laptop Stand | computer_accessories | Anko | 32.00 | 2 | Low stock |
+| Braided USB-C Cable 3m | cables_chargers | Anko | 14.00 | 15 | Attribute match: "3 metre cable" |

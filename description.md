@@ -52,7 +52,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - Repo skeleton, `common/schemas.py`, `DECISIONS.md`
 
 ### Done when
-- [ ] Schemas import without errors and a sample `Offer` validates in a quick test
+- [X] Schemas import without errors and a sample `Offer` validates in a quick test
 
 ---
 
