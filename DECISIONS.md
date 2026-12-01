@@ -37,3 +37,9 @@
 **Decision:** Keep mutable data (price, stock) in a separate `inventory` table with an `updated_at` timestamp; plan a market simulator as Extension Level 1 (after M5).
 **Why:** Real stores change prices and stock constantly. A dynamic market lets the approval gate and re-check (M5) be demonstrated and measured, not just claimed.
 **Alternatives considered:** Static catalog only (simpler, but safety checks are never exercised); real online data first (more realistic catalog, but no control over when changes happen).
+
+## D7 - Store money as integer cents in SQLite
+**Date:** 2026-12-01
+**Decision:** Database columns hold money as INTEGER cents (e.g. 1499); Python code converts to `Decimal` when reading (`Decimal(cents) / 100`).
+**Why:** SQLite has no exact decimal type. REAL reintroduces float errors; TEXT is exact but sorts and compares incorrectly ("9.00" > "14.99"). Integer cents are exact and support SQL filtering and sorting (e.g. max price in search).
+**Alternatives considered:** REAL (inexact), TEXT (wrong ordering).
