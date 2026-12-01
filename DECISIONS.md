@@ -25,3 +25,15 @@
 **Decision:** Use the current `mcp` 2.x SDK (`MCPServer`), pinned as `mcp>=2,<3` in requirements.txt.
 **Why:** 2.x is the current release; pinning the major version prevents a future breaking release (as happened between 1.x and 2.x, where `FastMCP` was renamed) from breaking a fresh install.
 **Alternatives considered:** Pin `mcp<2` (matches most online tutorials, but builds on an outdated API); unpinned (risk of silent breakage).
+
+## D5 - Hand-crafted product catalog instead of real-world data
+**Date:** 2026-12-01
+**Decision:** Build a small synthetic catalog (~20 products per store, 4 categories) by hand.
+**Why:** Store differences (price, shipping speed, stock) must be controlled so ranking and constraint checks can be tested; evaluation (M8) needs known ground truth; edge cases (out of stock, exact-budget prices, a malicious description) must be planted deliberately.
+**Alternatives considered:** Public datasets (Kaggle product listings) or demo APIs (DummyJSON) - realistic but uncontrolled, messy, and possibly restricted by license. Noted as future work
+
+## D6 - Design stores for live price and stock changes
+**Date:** 2026-12-01
+**Decision:** Keep mutable data (price, stock) in a separate `inventory` table with an `updated_at` timestamp; plan a market simulator as Extension Level 1 (after M5).
+**Why:** Real stores change prices and stock constantly. A dynamic market lets the approval gate and re-check (M5) be demonstrated and measured, not just claimed.
+**Alternatives considered:** Static catalog only (simpler, but safety checks are never exercised); real online data first (more realistic catalog, but no control over when changes happen).
