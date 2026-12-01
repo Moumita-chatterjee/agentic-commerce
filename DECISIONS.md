@@ -19,3 +19,9 @@
 **Decision:** All Pydantic models inherit from `StrictModel`, which sets `extra="forbid"`.
 **Why:** By default Pydantic silently drops unknown fields. A typo from the LLM (e.g. `deadine` instead of `deadline`) would be lost without warning and the system would act on incomplete data. Failing loudly lets the intent parser retry with the error message (M3).
 **Alternatives considered:** Default `extra="ignore"` (silent data loss); `extra="allow"` (accepts arbitrary, unvalidated data from LLM or stores).
+
+## D4 - Use MCP Python SDK 2.x, pinned below 3
+**Date:** 2026-12-01
+**Decision:** Use the current `mcp` 2.x SDK (`MCPServer`), pinned as `mcp>=2,<3` in requirements.txt.
+**Why:** 2.x is the current release; pinning the major version prevents a future breaking release (as happened between 1.x and 2.x, where `FastMCP` was renamed) from breaking a fresh install.
+**Alternatives considered:** Pin `mcp<2` (matches most online tutorials, but builds on an outdated API); unpinned (risk of silent breakage).
