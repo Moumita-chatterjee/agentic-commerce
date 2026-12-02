@@ -26,6 +26,7 @@ def connect() -> sqlite3.Connection:
 @mcp.tool()
 def get_product_details(product_id: str) -> dict:
     """Return full details for one product, including current price and stock"""
+    product_id = product_id.strip()
     with connect() as conn:
         row = conn.execute(
             """
