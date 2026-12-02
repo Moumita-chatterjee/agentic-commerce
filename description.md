@@ -61,12 +61,11 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 **Goal:** Three independent simulated stores, each exposed as an MCP server with the same tool interface.
 
 ### Subtasks
-- [ ] Design product catalog (20–30 products per store across 3–4 categories)
-- [ ] Create a SQLite database per store (`products`, `inventory`, `shipping_rates`, `orders`)
-- [ ] Write a seed script to populate each store with deliberately different data:
-  - [ ] Store A: cheap, slow shipping
-  - [ ] Store B: pricier, fast shipping
-  - [ ] Store C: free shipping above a threshold, patchy stock
+- [X] Create a SQLite database per store (`products`, `inventory`, `shipping_rates`, `orders`)
+- [X] Write a seed script to populate each store with deliberately different data:
+  - [x] Store A: cheap, slow shipping
+  - [X] Store B: pricier, fast shipping
+  - [X] Store C: free shipping above a threshold, patchy stock
 - [ ] Implement MCP tools for each store:
   - [ ] `search_products(query, filters)`
   - [ ] `get_product_details(product_id)`

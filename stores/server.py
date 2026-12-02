@@ -1,0 +1,57 @@
+"""MCP server for one mock store.
+
+Run from the project root:  python -m stores.server a
+"""
+
+import json
+import sqlite3
+import sys
+from decimal import Decimal
+from pathlib import Path
+
+from mcp.server.mcpserver import MCPServer
+
+STORES_DIR = Path(__file__).parent
+STORE_KEY = sys.argv[1] if len(sys.argv) >1 else "a"
+DB_PATH = STORES_DIR / f"store_{STORE_KEY}.db"
+
+mcp = MCPServer(f"store_{STORE_KEY}")
+
+def connect() -> sqlite3.Connection:
+    """Open the store database; rows behave like dicts (row["name"])"""
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+@mcp.tool()
+def get_product_details(product_id: str) -> dict:
+    """Return full details for one product, including current price and stock"""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT products.*, inventory.price_cents, inventory.stock 
+            FROM products
+            JOIN inventory ON inventory.product_id = products.product_id
+            WHERE products.product_id = ?
+            """,
+          (product_id,),
+        ).fetchone()
+
+    if row is None:
+        return {"error":f"Product {product_id} not found"}
+
+    return{
+        "attributes": json.loads(row["attributes"]),
+        "product_id": row["product_id"],
+        "name": row["name"],
+        "category": row["category"],
+        "brand": row["brand"],
+        "description": row["description"],
+        "stock": row["stock"],
+        "price": str(Decimal(row["price_cents"])/100),
+        "currency": "EUR",
+         
+    }
+
+if __name__ == "__main__":
+    mcp.run()
