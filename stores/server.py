@@ -54,5 +54,33 @@ def get_product_details(product_id: str) -> dict:
          
     }
 
+@mcp.tool()
+def search_products(query: str, category: str | None = None) -> list[dict]:
+    """Search products whose name contains the query, optionally within one category."""
+    query = query.strip()
+    sql = "SELECT product_id, name, category, attributes FROM products WHERE name LIKE ?"
+    params = [f"%{query}%"]
+
+    if category is not None:
+        sql += " AND category = ?"
+        params.append(category)
+
+    with connect() as conn:
+        rows = conn.execute(sql, params).fetchall()
+
+    results = []
+    for row in rows:
+        results.append({
+            "attributes": json.loads(row["attributes"]),
+            "product_id": row["product_id"],
+            "name": row["name"],
+            "category": row["category"],
+
+        })
+    
+    
+
+    return results
+
 if __name__ == "__main__":
     mcp.run()
