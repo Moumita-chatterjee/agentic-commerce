@@ -23,6 +23,10 @@ def connect() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     return conn
 
+def cents_to_price(cents: int) -> str:
+    """Convert integer cents to a euro string with 2 decimals, e.g. 600 -> '6.00'."""
+    return str((Decimal(cents) / 100).quantize(Decimal("0.01")))
+
 @mcp.tool()
 def get_product_details(product_id: str) -> dict:
     """Return full details for one product, including current price and stock"""
@@ -49,7 +53,7 @@ def get_product_details(product_id: str) -> dict:
         "brand": row["brand"],
         "description": row["description"],
         "stock": row["stock"],
-        "price": str(Decimal(row["price_cents"])/100),
+        "price": cents_to_price(row["price_cents"]),
         "currency": "EUR",
          
     }
@@ -58,11 +62,14 @@ def get_product_details(product_id: str) -> dict:
 def search_products(query: str, category: str | None = None) -> list[dict]:
     """Search products whose name contains the query, optionally within one category."""
     query = query.strip()
-    sql = "SELECT product_id, name, category, attributes FROM products WHERE name LIKE ?"
+    sql = """SELECT products.product_id, products.name, products.category, products.attributes, inventory.price_cents 
+          FROM products 
+          JOIN inventory ON inventory.product_id = products.product_id
+          WHERE products.name LIKE ?"""
     params = [f"%{query}%"]
 
     if category is not None:
-        sql += " AND category = ?"
+        sql += " AND products.category = ?"
         params.append(category)
 
     with connect() as conn:
@@ -75,11 +82,10 @@ def search_products(query: str, category: str | None = None) -> list[dict]:
             "product_id": row["product_id"],
             "name": row["name"],
             "category": row["category"],
+            "price": cents_to_price(row["price_cents"]),
+            "currency": "EUR",
 
         })
-    
-    
-
     return results
 
 if __name__ == "__main__":
