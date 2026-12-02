@@ -43,3 +43,9 @@
 **Decision:** Database columns hold money as INTEGER cents (e.g. 1499); Python code converts to `Decimal` when reading (`Decimal(cents) / 100`).
 **Why:** SQLite has no exact decimal type. REAL reintroduces float errors; TEXT is exact but sorts and compares incorrectly ("9.00" > "14.99"). Integer cents are exact and support SQL filtering and sorting (e.g. max price in search).
 **Alternatives considered:** REAL (inexact), TEXT (wrong ordering).
+
+## D8 - One shared MCP server file for all three stores
+**Date:** 2026-12-02
+**Decision:** All stores run from a single `stores/server.py`; the store is chosen at start-up with a command-line argument (`python -m stores.server a`), which selects `store_a.db`.
+**Why:** The stores must offer the same tool interface; one shared file guarantees that, and a bug fix applies to all stores at once. Store differences live only in the data, the same pattern `seed.py` uses.
+**Alternatives considered:** Three copied server files in `stores/store_a/`, `store_b/`, `store_c/` (as the original plan suggested): easy to understand, but copies drift apart when one is changed and the others are forgotten.
