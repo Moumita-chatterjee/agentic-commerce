@@ -8,7 +8,8 @@ import sqlite3
 import sys
 from decimal import Decimal
 from pathlib import Path
-from datetime import date, timedelta
+from datetime import date,datetime, timedelta, timezone
+from uuid import uuid4
 
 from mcp.server.mcpserver import MCPServer
 from stores.seed import to_cents
@@ -180,7 +181,62 @@ def get_shipping_quote(items: list[dict], destination: str = "DE") -> dict:
         "delivery_days": rate["delivery_days"],
         "delivery_date": delivery_date.isoformat(),
     }
-       
+
+@mcp.tool()
+def create_cart(items: list[dict]) -> dict:
+    """Create a cart from a list of {"product_id": str, "quantity": int}.
+    Checks stock and saves the current prices. Returns the cart_id needed for checkout."""
+    # PART A: guard, empty order → error
+    if not items:
+        return {"error":"Order must contain at least one item"}
+
+    lines = []
+    subtotal_cents = 0
+
+    with connect() as conn:
+        for item in items:
+            product_id = item["product_id"].strip()
+            quantity = item["quantity"]
+            if quantity < 1:
+                return {"error": f"Quantity for {product_id} must be at least 1, got {quantity}"}
+
+            row = conn.execute(
+                "select price_cents, stock from inventory WHERE product_id =?",
+                (product_id,),
+            ).fetchone()
+
+            if row is None:
+                return {"error": f"Product not found {product_id}"}
+
+            if row["stock"] < quantity:
+                return {"error": f"Only {row['stock']} of {product_id} in stock, requested {quantity}"}
+
+            lines.append(
+                {
+                    "product_id": product_id,
+                    "quantity": quantity,
+                    "unit_price_cents": row["price_cents"],
+                }
+            )
+            subtotal_cents += row["price_cents"] * quantity
+
+        cart_id = uuid4().hex
+        created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        conn.execute(
+            "INSERT INTO carts VALUES (?, ?, ?)",
+            (cart_id, json.dumps(lines), created_at),
+        )
+
+    return {
+        "cart_id": cart_id,
+        "lines": lines,
+        "subtotal": cents_to_price(subtotal_cents),
+        "currency": "EUR",
+    }
+
+
+
+
 
 
 if __name__ == "__main__":
