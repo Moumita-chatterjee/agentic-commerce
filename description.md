@@ -74,7 +74,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [X] `get_shipping_quote(items, destination)` → cost + delivery date (see D9)
   - [X] `create_cart(items)`
   - [X] `checkout(cart_id, approval_token)` (stub for now)
-- [ ] Add one malicious product description in one store (for the prompt-injection test in M6)
+- [X] Add one malicious product description in one store (for the prompt-injection test in M6)
 - [ ] Test every tool manually (MCP Inspector or a small client script)
 
 ### Deliverables
