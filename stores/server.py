@@ -234,9 +234,50 @@ def create_cart(items: list[dict]) -> dict:
         "currency": "EUR",
     }
 
+@mcp.tool()
+def checkout(cart_id: str, approval_token: str) -> dict:
+    """Pay for a cart (STUB: no real payment yet, see M5)
+    Requires an approval token; a cart can only be checked out once."""
 
+    cart_id = cart_id.strip()
+    if not approval_token.strip():
+        return {"error": "Checkout requires an approval token"}
 
+    with connect() as conn:
+        cart = conn.execute(
+            "SELECT items FROM carts WHERE cart_id = ?", (cart_id,)
+        ).fetchone()
 
+        if cart is None:
+            return {"error": f"Cart {cart_id} not found"}
+
+        existing = conn.execute(
+            "SELECT order_id FROM orders WHERE cart_id = ?", (cart_id,)
+        ).fetchone()
+
+        if existing is not None:
+            return {"error":f"Cart {cart_id} was already checked out as order {existing['order_id']}"}
+
+        lines = json.loads(cart["items"])
+        total_cents = 0
+        for line in lines:
+            total_cents += line["unit_price_cents"] * line["quantity"]
+
+        order_id = uuid4().hex
+        created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        conn.execute(
+            "INSERT INTO orders VALUES (?, ?, ?, ?, ?)",
+            (order_id, cart_id, total_cents, "paid", created_at),
+        )
+
+    return {
+        "order_id": order_id,
+        "cart_id": cart_id,
+        "status": "paid",
+        "total": cents_to_price(total_cents),
+        "currency": "EUR",
+        "note": "STUB: no real payment was made",
+    }
 
 
 if __name__ == "__main__":
