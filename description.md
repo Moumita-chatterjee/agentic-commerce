@@ -68,8 +68,8 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [X] Store B: pricier, fast shipping
   - [X] Store C: free shipping above a threshold, patchy stock
 - [ ] Implement MCP tools for each store:
-  - [ ] `search_products(query, filters)`
-  - [ ] `get_product_details(product_id)`
+  - [X] `search_products(query, filters)`
+  - [X] `get_product_details(product_id)`
   - [ ] `check_inventory(product_id, quantity)`
   - [ ] `get_shipping_quote(product_ids, quantity, destination)` → cost + delivery date
   - [ ] `create_cart(items)`

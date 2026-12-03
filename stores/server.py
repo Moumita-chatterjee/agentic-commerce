@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+from stores.seed import to_cents
 
 STORES_DIR = Path(__file__).parent
 STORE_KEY = sys.argv[1] if len(sys.argv) >1 else "a"
@@ -59,8 +60,8 @@ def get_product_details(product_id: str) -> dict:
     }
 
 @mcp.tool()
-def search_products(query: str, category: str | None = None) -> list[dict]:
-    """Search products whose name contains the query, optionally within one category."""
+def search_products(query: str, category: str | None = None, max_price: Decimal | None = None) -> list[dict]:
+    """Search products whose name contains the query, optionally within one category and maximum price in EUR."""
     query = query.strip()
     sql = """SELECT products.product_id, products.name, products.category, products.attributes, inventory.price_cents 
           FROM products 
@@ -71,6 +72,10 @@ def search_products(query: str, category: str | None = None) -> list[dict]:
     if category is not None:
         sql += " AND products.category = ?"
         params.append(category)
+
+    if max_price is not None:
+        sql += " AND inventory.price_cents <= ?"
+        params.append(to_cents(max_price))
 
     with connect() as conn:
         rows = conn.execute(sql, params).fetchall()
