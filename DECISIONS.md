@@ -49,3 +49,9 @@
 **Decision:** All stores run from a single `stores/server.py`; the store is chosen at start-up with a command-line argument (`python -m stores.server a`), which selects `store_a.db`.
 **Why:** The stores must offer the same tool interface; one shared file guarantees that, and a bug fix applies to all stores at once. Store differences live only in the data, the same pattern `seed.py` uses.
 **Alternatives considered:** Three copied server files in `stores/store_a/`, `store_b/`, `store_c/` (as the original plan suggested): easy to understand, but copies drift apart when one is changed and the others are forgotten.
+
+## D9 - Shipping quote takes the whole order as a list of items
+**Date:** 2026-12-03
+**Decision:** `get_shipping_quote(items, destination="DE")`, where `items` is a list of `{"product_id", "quantity"}`, instead of the planned `(product_ids, quantity, destination)`.
+**Why:** Shipping depends on the whole order, not on single products: the number of items sets the extra-item cost, and the total order value decides free shipping (Store C, from €50). Example: a €48 milk frother alone costs €5.90 shipping, but together with an €8.40 cable the order reaches €56.40 and ships free. Quoting products one by one would charge €11.80 instead of €0. A single `quantity` also cannot describe mixed orders like "2 mice + 1 cable". Keeping each product together with its own quantity makes mismatches impossible, and matches the shape `create_cart(items)` will use.
+**Alternatives considered:** One product per call (wrong result when an order crosses a free-shipping threshold together); two parallel lists `product_ids` + `quantities` (can get out of step, e.g. different lengths).
