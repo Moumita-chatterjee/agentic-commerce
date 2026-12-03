@@ -119,6 +119,55 @@ def check_inventory(product_id: str, quantity: int) -> dict:
              
         }
 
+@mcp.tool()
+def get_shipping_quote(items: list[dict], destination: str = "DE") -> dict:
+    """Quote shipping cost and delivery date for a whole order.
+    items: list of {"product_id": str, "quantity": int}
+    destination: shipping zone code, e.g. "DE"
+    """
+
+    destination = destination.strip().upper()
+
+    with connect() as conn:
+        rate = conn.execute(
+            """select * from shipping_rates WHERE zone = ?
+            """,
+            (destination,),
+
+        ).fetchone()
+
+    if rate is None:
+        return {"error": f"Store does not ship to {destination}"}
+
+    item_count = 0
+    subtotal_cents = 0
+
+    with connect() as conn:
+        for item in items:
+            product_id = item["product_id"].strip()
+            quantity = item["quantity"]
+
+            row = conn.execute(
+                "select price_cents from inventory WHERE product_id =?",
+                (product_id,),
+            ).fetchone()
+
+            if row is None:
+                return {"error": f"Product not found {product_id}"}
+
+            item_count += quantity
+            subtotal_cents += row["price_cents"] * quantity
+
+    threshold = rate["free_threshold_cents"]
+    if threshold is not None and subtotal_cents >= threshold:
+        shipping_cents = 0
+    else: 
+        shipping_cents = rate["base_cents"] + rate["per_extra_item_cents"] * (item_count -1)
+
+    return {"item_count": item_count, "subtotal_cents": subtotal_cents,
+    "shipping_cents": shipping_cents}
+       
+
 
 if __name__ == "__main__":
     mcp.run()
