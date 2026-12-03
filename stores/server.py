@@ -93,5 +93,34 @@ def search_products(query: str, category: str | None = None, max_price: Decimal 
         })
     return results
 
+@mcp.tool()
+def check_inventory(product_id: str, quantity: int) -> dict:
+    """Check whether the store has at least `quantity` units of a product in stock """
+    product_id = product_id.strip()
+
+    if quantity < 1:
+        return {"error": f"Product quantity must be at least 1, got {quantity}"}
+
+    with connect() as conn:
+        row = conn.execute(
+            """ SELECT product_id, stock FROM inventory WHERE product_id = ?
+            """,
+            (product_id,),
+        ).fetchone()
+
+    if row is None:
+        return {"error": f"Product {product_id} not found"}
+
+    return{
+            "product_id": row["product_id"],
+            "requested": quantity,
+            "in_stock": row["stock"],
+            "available": row["stock"] >= quantity,
+             
+        }
+
+
 if __name__ == "__main__":
     mcp.run()
+
+   
