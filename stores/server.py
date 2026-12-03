@@ -8,6 +8,7 @@ import sqlite3
 import sys
 from decimal import Decimal
 from pathlib import Path
+from datetime import date, timedelta
 
 from mcp.server.mcpserver import MCPServer
 from stores.seed import to_cents
@@ -127,6 +128,8 @@ def get_shipping_quote(items: list[dict], destination: str = "DE") -> dict:
     """
 
     destination = destination.strip().upper()
+    if not items:
+        return {"error":"Order must contain at least one item"}
 
     with connect() as conn:
         rate = conn.execute(
@@ -146,6 +149,8 @@ def get_shipping_quote(items: list[dict], destination: str = "DE") -> dict:
         for item in items:
             product_id = item["product_id"].strip()
             quantity = item["quantity"]
+            if quantity < 1:
+                return {"error": f"Quantity for {product_id} must be at least 1, got {quantity}"}
 
             row = conn.execute(
                 "select price_cents from inventory WHERE product_id =?",
@@ -164,8 +169,17 @@ def get_shipping_quote(items: list[dict], destination: str = "DE") -> dict:
     else: 
         shipping_cents = rate["base_cents"] + rate["per_extra_item_cents"] * (item_count -1)
 
-    return {"item_count": item_count, "subtotal_cents": subtotal_cents,
-    "shipping_cents": shipping_cents}
+    delivery_date = date.today() + timedelta(days=rate["delivery_days"])
+
+    return {
+        "destination": destination,
+        "item_count": item_count,
+        "subtotal": cents_to_price(subtotal_cents),
+        "shipping": cents_to_price(shipping_cents),
+        "currency": "EUR",
+        "delivery_days": rate["delivery_days"],
+        "delivery_date": delivery_date.isoformat(),
+    }
        
 
 
