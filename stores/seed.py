@@ -47,7 +47,7 @@ def build_store(key: str) -> None:
         stock = config["stock_overrides"].get(product["sku"], config["default_stock"])
         insert_product(conn, product_id, product, to_cents(price), stock, now)
 
-    # 2. Store-only products: YOUR TURN (write the loop here)
+    # 2. Store-only products: 
     for number,product in enumerate(STORE_ONLY_PRODUCTS[key],start=201):
         product_id = f"{config['prefix']}-{number}"
         price_cents = to_cents( Decimal(product["price"]))
