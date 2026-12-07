@@ -108,3 +108,25 @@ def test_create_cart_rejects_too_many(store_a_copy):
     items = [{"product_id": "A-101", "quantity": 999}]
     result = server.create_cart(items)
     assert "error" in result
+
+
+def test_checkout_succeeds(store_a_copy):
+    items = [{"product_id": "A-101", "quantity": 2}]
+    cart = server.create_cart(items)
+    result = server.checkout(cart["cart_id"], "test-token")                                   # call checkout with the cart's id and "test-token"
+    assert result["status"] == "paid"
+    assert result["total"] == "27.00"
+
+def test_checkout_twice_is_blocked(store_a_copy):
+    items = [{"product_id": "A-101", "quantity": 2}]
+    cart = server.create_cart(items)
+    first = server.checkout(cart["cart_id"], "test-token")
+    second = server.checkout(cart["cart_id"], "test-token")                                  # checkout the SAME cart again
+    assert first["status"] == "paid"
+    assert "error" in second
+
+def test_checkout_requires_token(store_a_copy):
+    items = [{"product_id": "A-101", "quantity": 2}]
+    cart = server.create_cart(items)
+    result = server.checkout(cart["cart_id"], "")                                     # checkout with an EMPTY token
+    assert "error" in result
