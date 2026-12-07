@@ -67,6 +67,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [x] Store A: cheap, slow shipping
   - [X] Store B: pricier, fast shipping
   - [X] Store C: free shipping above a threshold, patchy stock
+- [X] Implement MCP tools for each store:
   - [X] `search_products(query, filters)`
   - [X] `get_product_details(product_id)`
   - [X] `check_inventory(product_id, quantity)`
@@ -74,6 +75,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [X] `create_cart(items)`
   - [X] `checkout(cart_id, approval_token)` (stub for now)
 - [X] Add one malicious product description in one store (for the prompt-injection test in M6)
+- [X] Test every tool manually (MCP Inspector or a small client script)
 
 ### Deliverables
 - `stores/store_a/`, `stores/store_b/`, `stores/store_c/` servers and seed scripts
