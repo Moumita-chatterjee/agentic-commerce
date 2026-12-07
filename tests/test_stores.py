@@ -92,41 +92,48 @@ def test_shipping_rejects_unknown_destination():
     result = server.get_shipping_quote(items,destination= "US")
     assert "error" in result
 
-@pytest.fixture
-def store_a_copy(monkeypatch, tmp_path):
-    test_db = tmp_path / "store_a.db"
-    shutil.copy(server.STORES_DIR / "store_a.db", test_db)
-    monkeypatch.setattr(server, "DB_PATH", test_db)
 
-def test_create_cart_returns_cart_id(store_a_copy):
-    items = [{"product_id": "A-101", "quantity": 2}]
+@pytest.fixture(params=list(STORES))
+def store_copy(request, monkeypatch, tmp_path):
+    store = request.param                               # "a", "b" or "c"
+    test_db = tmp_path / f"store_{store}.db"
+    shutil.copy(server.STORES_DIR / f"store_{store}.db", test_db)                                                 # copy the REAL store file to test_db
+    monkeypatch.setattr(server, "DB_PATH", test_db)
+    return store
+
+def test_create_cart_returns_cart_id(store_copy):
+    product_id = f"{store_copy.upper()}-101"
+    price = Decimal(server.get_product_details(product_id)["price"])   # this store's price
+    items = [{"product_id": product_id, "quantity": 2}]
     result = server.create_cart(items)
     assert "cart_id" in result
-    assert result["subtotal"] == "27.00"
+    assert Decimal(result["subtotal"]) == price * 2
 
-def test_create_cart_rejects_too_many(store_a_copy):
-    items = [{"product_id": "A-101", "quantity": 999}]
+def test_create_cart_rejects_too_many(store_copy):
+    items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 999}]
     result = server.create_cart(items)
     assert "error" in result
 
 
-def test_checkout_succeeds(store_a_copy):
-    items = [{"product_id": "A-101", "quantity": 2}]
+def test_checkout_succeeds(store_copy):
+    product_id = f"{store_copy.upper()}-101"
+    price = Decimal(server.get_product_details(product_id)["price"])
+    items = [{"product_id": product_id, "quantity": 2}]
     cart = server.create_cart(items)
-    result = server.checkout(cart["cart_id"], "test-token")                                   # call checkout with the cart's id and "test-token"
+    result = server.checkout(cart["cart_id"], "test-token")
     assert result["status"] == "paid"
-    assert result["total"] == "27.00"
+    assert Decimal(result["total"]) == price * 2
 
-def test_checkout_twice_is_blocked(store_a_copy):
-    items = [{"product_id": "A-101", "quantity": 2}]
+def test_checkout_twice_is_blocked(store_copy):
+    items = [{"product_id":  f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
     first = server.checkout(cart["cart_id"], "test-token")
     second = server.checkout(cart["cart_id"], "test-token")                                  # checkout the SAME cart again
     assert first["status"] == "paid"
     assert "error" in second
 
-def test_checkout_requires_token(store_a_copy):
-    items = [{"product_id": "A-101", "quantity": 2}]
+def test_checkout_requires_token(store_copy):
+    items = [{"product_id":  f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
     result = server.checkout(cart["cart_id"], "")                                     # checkout with an EMPTY token
     assert "error" in result
