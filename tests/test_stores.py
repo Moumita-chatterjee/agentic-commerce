@@ -26,3 +26,24 @@ def test_store_details_every_store(monkeypatch, store):
     product_id = f"{store.upper()}-101"
     result = server.get_product_details(product_id)
     assert result["name"] == "Wireless Mouse M185"
+
+@pytest.mark.parametrize("store", STORES)
+def test_check_inventory_available_every_store(monkeypatch, store):
+    monkeypatch.setattr(server, "DB_PATH", server.STORES_DIR / f"store_{store}.db")
+    result = server.check_inventory(f"{store.upper()}-101", 1)
+    assert result["available"] is True
+
+def test_check_inventory_out_of_stock(monkeypatch):
+    monkeypatch.setattr(server, "DB_PATH", server.STORES_DIR / "store_c.db")
+    result = server.check_inventory("C-104", 1)
+    assert result["available"] is False
+
+def test_check_inventory_rejects_zero_quantity():
+    result = server.check_inventory("A-101", 0)
+    assert "error" in result
+
+def test_check_inventory_unknown_product(): 
+    result = server.check_inventory("Nope", 1)
+    assert "error" in result  
+   
+    
