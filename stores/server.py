@@ -12,10 +12,12 @@ from datetime import date,datetime, timedelta, timezone
 from uuid import uuid4
 
 from mcp.server.mcpserver import MCPServer
+
+from stores.catalog_data import STORES
 from stores.seed import to_cents
 
 STORES_DIR = Path(__file__).parent
-STORE_KEY = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in ("a", "b", "c") else "a"
+STORE_KEY = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in STORES else "a"
 DB_PATH = STORES_DIR / f"store_{STORE_KEY}.db"
 
 mcp = MCPServer(f"store_{STORE_KEY}")

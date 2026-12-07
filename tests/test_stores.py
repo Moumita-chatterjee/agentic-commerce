@@ -2,6 +2,7 @@ from stores.server import get_product_details, search_products
 from decimal import Decimal
 from stores import server
 import pytest
+from stores.catalog_data import STORES
 
 def test_product_details_found():
     result = get_product_details("A-101")
@@ -19,7 +20,7 @@ def test_search_max_price():
     result = search_products("usb", max_price=Decimal("8"))
     assert len(result) == 3
 
-@pytest.mark.parametrize("store",["a","b","c"])
+@pytest.mark.parametrize("store",STORES)
 def test_store_details_every_store(monkeypatch, store):
     monkeypatch.setattr(server, "DB_PATH", server.STORES_DIR/f"store_{store}.db")
     product_id = f"{store.upper()}-101"
