@@ -61,3 +61,10 @@ def test_search_max_price_every_store(monkeypatch, store):
     assert len(result) > 0
     for product in result:
         assert Decimal(product["price"]) <= Decimal("10.00")       # check this product's price is at most 10
+
+def test_shipping_quote_one_item(monkeypatch, store, expected_shipping, expected_days):
+    monkeypatch.setattr(server, "DB_PATH", server.STORES_DIR / f"store_{store}.db")
+    items = [{"product_id": f"{store.upper()}-101", "quantity": 1}]
+    result = server.get_shipping_quote(items)
+    assert result["shipping"] == expected_shipping
+    assert result["delivery_days"] == expected_days
