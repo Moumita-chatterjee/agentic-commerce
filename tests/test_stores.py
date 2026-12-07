@@ -62,9 +62,31 @@ def test_search_max_price_every_store(monkeypatch, store):
     for product in result:
         assert Decimal(product["price"]) <= Decimal("10.00")       # check this product's price is at most 10
 
+
+@pytest.mark.parametrize("store, expected_shipping, expected_days", [
+    ("a", "4.50", 6),
+    ("b", "7.90", 1),
+    ("c", "5.90", 3),
+])
 def test_shipping_quote_one_item(monkeypatch, store, expected_shipping, expected_days):
     monkeypatch.setattr(server, "DB_PATH", server.STORES_DIR / f"store_{store}.db")
     items = [{"product_id": f"{store.upper()}-101", "quantity": 1}]
     result = server.get_shipping_quote(items)
     assert result["shipping"] == expected_shipping
     assert result["delivery_days"] == expected_days
+
+def test_shipping_free_above_threshold_store_c(monkeypatch):
+    monkeypatch.setattr(server, "DB_PATH", server.STORES_DIR / "store_c.db")
+    items = [{"product_id": "C-101", "quantity": 4}]
+    result = server.get_shipping_quote(items)
+    assert result["shipping"] == "0.00"
+
+def test_shipping_rejects_empty_order():
+    items = []
+    result = server.get_shipping_quote(items)
+    assert "error" in result
+
+def test_shipping_rejects_unknown_destination():
+    items = [{"product_id": "A-101", "quantity": 1}]
+    result = server.get_shipping_quote(items,destination= "US")
+    assert "error" in result
