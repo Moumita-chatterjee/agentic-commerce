@@ -55,3 +55,9 @@
 **Decision:** `get_shipping_quote(items, destination="DE")`, where `items` is a list of `{"product_id", "quantity"}`, instead of the planned `(product_ids, quantity, destination)`.
 **Why:** Shipping depends on the whole order, not on single products: the number of items sets the extra-item cost, and the total order value decides free shipping (Store C, from €50). Example: a €48 milk frother alone costs €5.90 shipping, but together with an €8.40 cable the order reaches €56.40 and ships free. Quoting products one by one would charge €11.80 instead of €0. A single `quantity` also cannot describe mixed orders like "2 mice + 1 cable". Keeping each product together with its own quantity makes mismatches impossible, and matches the shape `create_cart(items)` will use.
 **Alternatives considered:** One product per call (wrong result when an order crosses a free-shipping threshold together); two parallel lists `product_ids` + `quantities` (can get out of step, e.g. different lengths).
+
+## D10 - Store prices include VAT; Offer.tax is 0
+**Date:** 2026-12-07
+**Decision:** The Merchant Agent sets `tax = 0` on every `Offer`. Store prices are treated as final consumer prices that already include German VAT (19%).
+**Why:** All three stores ship to Germany (`DE`), where prices shown to consumers must include VAT, so the listed price is already the full price. Adding 19% on top would double-count the tax. The stores have no tax data, and adding it would mean changing the M1 schema, seed script and tested tools for no real gain. The `tax` field stays in `Offer`, so a future store that shows prices without VAT (for example the real-data store, roadmap Level 3) can fill it in without a schema change.
+**Alternatives considered:** Adding 19% VAT in the agent (double-counts tax for prices that already include it); a `vat_rate` per store in each database (most flexible, but changes finished M1 work and isn't needed while every store sells to `DE` only).
