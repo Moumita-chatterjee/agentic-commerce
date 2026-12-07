@@ -46,4 +46,18 @@ def test_check_inventory_unknown_product():
     result = server.check_inventory("Nope", 1)
     assert "error" in result  
    
-    
+@pytest.mark.parametrize("store", STORES)
+def test_search_names_match_every_store(monkeypatch, store):
+    monkeypatch.setattr(server, "DB_PATH", server.STORES_DIR / f"store_{store}.db")
+    result = server.search_products("mouse")
+    assert len(result) > 0          # found at least one
+    for product in result:
+        assert "mouse" in product["name"].lower() 
+
+@pytest.mark.parametrize("store", STORES)
+def test_search_max_price_every_store(monkeypatch, store):
+    monkeypatch.setattr(server, "DB_PATH", server.STORES_DIR / f"store_{store}.db")
+    result = server.search_products("usb", max_price=Decimal("10"))
+    assert len(result) > 0
+    for product in result:
+        assert Decimal(product["price"]) <= Decimal("10.00")       # check this product's price is at most 10
