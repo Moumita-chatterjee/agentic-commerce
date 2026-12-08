@@ -1,5 +1,7 @@
 import json
 import sys
+from decimal import Decimal
+from common.schemas import Offer
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -26,3 +28,36 @@ class MerchantAgent:
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 return await call_tool(session, "get_product_details", {"product_id": product_id})
+
+    async def get_offers(self, item):
+        """Return offers from this store for one shopping Item."""
+        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                products = await call_tool(session, "search_products", {"query": item.query})
+                offers = []                                   # ← NEW: empty list before the loop
+                for product in products:
+                    # 1. stock
+                    stock = await call_tool(session, "check_inventory", {"product_id": product["product_id"], "quantity": item.quantity})
+                    product["in_stock"] = stock["available"]
+
+                     # 2. shipping
+                    order_line = {"product_id": product["product_id"], "quantity": item.quantity}
+                    quote = await call_tool(session, "get_shipping_quote", {"items": [order_line]})
+                    product["shipping"] = quote["shipping"]
+                    product["delivery_date"] = quote["delivery_date"]
+
+                    # 3. build the offer
+                    offers.append(Offer(                      # ← NEW: at the end of the loop body
+                        store=self.store,
+                        product_id=product["product_id"],
+                        name=product["name"],
+                        unit_price=product["price"],
+                        quantity=item.quantity,
+                        shipping=product["shipping"],
+                        tax=Decimal("0"),                                  # tax, see D10
+                        delivery_date=product["delivery_date"],
+                        in_stock=product["in_stock"],
+                    ))
+                return offers
