@@ -1,10 +1,13 @@
 import json
+import logging
 import sys
 from decimal import Decimal
 from common.schemas import Offer
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+logger = logging.getLogger(__name__)
 
 async def call_tool(session, name, arguments):
     """Call one MCP tool and return its reply as a dictionary (or a list)."""
@@ -29,7 +32,16 @@ class MerchantAgent:
                 await session.initialize()
                 return await call_tool(session, "get_product_details", {"product_id": product_id})
 
-    async def get_offers(self, item):
+    async def get_offers(self, item):                     
+        """Return offers for one Item, or an empty list if the store fails."""
+        try:
+            return await self._fetch_offers(item)
+        except Exception as error:
+            logger.exception("store %s failed", self.store)
+            return []
+    
+    async def _fetch_offers(self, item):
+        
         """Return offers from this store for one shopping Item."""
         params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
         async with stdio_client(params) as (read, write):

@@ -96,7 +96,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [ ] Check stock for each candidate
   - [ ] Get shipping quote and compute landed cost
   - [ ] Normalize into `Offer` objects
-- [ ] Handle store errors and timeouts gracefully (return empty list + log)
+- [X] Handle store errors and timeouts gracefully (return empty list + log)
 - [ ] Instantiate three agents, one per store
 - [ ] Write unit tests for offer normalization and landed-cost calculation
 
