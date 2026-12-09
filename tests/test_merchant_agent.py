@@ -2,7 +2,8 @@ import pytest
 from decimal import Decimal
 
 from agents.merchant_agent import MerchantAgent, matches_attributes
-from common.schemas import Item
+from common.schemas import Item, Offer, ShoppingIntent
+from stores.catalog_data import STORES
 
 @pytest.mark.parametrize("product_attributes, wanted, expected", [
     ({"color": "black"}, {"color": "black"}, True),     # same colour
@@ -38,3 +39,18 @@ async def test_get_offers_returns_empty_list_on_timeout():
     item = Item(query="mouse")
     offers = await MerchantAgent("b", timeout=0.01).get_offers(item)
     assert offers == []
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("store", STORES)
+async def test_every_agent_returns_offers_for_an_intent(store):
+    intent = ShoppingIntent(items=[
+        Item(query="mouse"),
+        Item(query="usb", quantity=2),
+    ])
+    agent = MerchantAgent(store)
+    for item in intent.items:
+        offers = await agent.get_offers(item)
+        assert len(offers) > 0
+        for offer in offers:
+            assert isinstance(offer, Offer)                         # this offer is a real Offer object
+            assert offer.store == store

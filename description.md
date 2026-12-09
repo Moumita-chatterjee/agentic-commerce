@@ -104,7 +104,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - `agents/merchant_agent.py`, tests in `tests/test_merchant_agent.py`
 
 ### Done when
-- [ ] Given a hand-written `ShoppingIntent`, each agent returns valid `Offer` objects
+- [X] Given a hand-written `ShoppingIntent`, each agent returns valid `Offer` objects
 
 ---
 

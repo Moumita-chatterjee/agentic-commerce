@@ -61,3 +61,9 @@
 **Decision:** The Merchant Agent sets `tax = 0` on every `Offer`. Store prices are treated as final consumer prices that already include German VAT (19%).
 **Why:** All three stores ship to Germany (`DE`), where prices shown to consumers must include VAT, so the listed price is already the full price. Adding 19% on top would double-count the tax. The stores have no tax data, and adding it would mean changing the M1 schema, seed script and tested tools for no real gain. The `tax` field stays in `Offer`, so a future store that shows prices without VAT (for example the real-data store, roadmap Level 3) can fill it in without a schema change.
 **Alternatives considered:** Adding 19% VAT in the agent (double-counts tax for prices that already include it); a `vat_rate` per store in each database (most flexible, but changes finished M1 work and isn't needed while every store sells to `DE` only).
+
+## D11 - get_offers works on one Item, not a whole ShoppingIntent
+**Date:** 2026-12-09
+**Decision:** `MerchantAgent.get_offers(item)` takes a single `Item` and returns that store's offers for it. The Orchestrator loops over `intent.items` and calls each agent once per item. The plan said `get_offers(intent)`.
+**Why:** The budget, deadline and priority in a `ShoppingIntent` are decisions for the Orchestrator's deterministic constraint check and ranker (M4), not for a Merchant Agent, whose only job is to report what its store offers. Taking one item keeps the agent simple and easy to test, and makes each offer clearly belong to one requested item. It also keeps the store from seeing more of the user's request than it needs.
+**Alternatives considered:** `get_offers(intent)` returning one mixed list for all items (the agent would need to know about budgets and deadlines, and the Orchestrator would have to work out which offer belongs to which item); returning a dict keyed by item (more complex for no gain while items are handled one at a time).
