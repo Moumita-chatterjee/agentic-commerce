@@ -8,6 +8,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from common.schemas import Offer
+from stores.catalog_data import STORES
 
 logger = logging.getLogger(__name__)
 
@@ -86,3 +87,7 @@ class MerchantAgent:
                         in_stock=product["in_stock"],
                     ))
                 return offers
+
+def create_agents():
+    """One MerchantAgent per store in STORES."""
+    return [MerchantAgent(store) for store in STORES]
