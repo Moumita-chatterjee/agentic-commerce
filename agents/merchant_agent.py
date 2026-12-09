@@ -1,11 +1,13 @@
+import asyncio
 import json
 import logging
 import sys
 from decimal import Decimal
-from common.schemas import Offer
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+from common.schemas import Offer
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +23,9 @@ async def call_tool(session, name, arguments):
 class MerchantAgent:
     """Talks to one store's MCP server and turns its data into offers."""
 
-    def __init__(self, store):
+    def __init__(self, store, timeout =10):
         self.store = store
+        self.timeout = timeout
 
     async def get_product(self, product_id):
         """Fetch one product's details from this agent's store."""
@@ -35,7 +38,8 @@ class MerchantAgent:
     async def get_offers(self, item):                     
         """Return offers for one Item, or an empty list if the store fails."""
         try:
-            return await self._fetch_offers(item)
+            async with asyncio.timeout(self.timeout):
+                return await self._fetch_offers(item)
         except Exception as error:
             logger.exception("store %s failed", self.store)
             return []
