@@ -98,7 +98,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [X] Normalize into `Offer` objects
 - [X] Handle store errors and timeouts gracefully (return empty list + log)
 - [X] Instantiate three agents, one per store
-- [ ] Write unit tests for offer normalization and landed-cost calculation
+- [X] Write unit tests for offer normalization and landed-cost calculation
 
 ### Deliverables
 - `agents/merchant_agent.py`, tests in `tests/test_merchant_agent.py`

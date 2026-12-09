@@ -1,0 +1,40 @@
+import pytest
+from decimal import Decimal
+
+from agents.merchant_agent import MerchantAgent, matches_attributes
+from common.schemas import Item
+
+@pytest.mark.parametrize("product_attributes, wanted, expected", [
+    ({"color": "black"}, {"color": "black"}, True),     # same colour
+    ({"color": "white"}, {"color": "black"}, False),    # wrong colour
+    ({"length": "1m"},   {"color": "black"}, False),    # product has no colour at all
+    ({"color": "white"}, {},                 True),     # user wants nothing special
+])
+
+def test_matches_attributes(product_attributes, wanted, expected):
+    assert matches_attributes(product_attributes, wanted) is expected       # check matches_attributes gives the expected answer
+
+@pytest.mark.anyio
+async def test_get_offers_black_mouse_store_b():
+    item = Item(query="mouse", attributes={"color": "black"})
+    offers = await MerchantAgent("b").get_offers(item)
+    ids = [offer.product_id for offer in offers]
+    assert sorted(ids) == ["B-101", "B-201"]
+
+@pytest.mark.anyio
+async def test_offer_is_normalized_with_landed_cost():
+    item = Item(query="mouse", quantity=2, attributes={"color": "black"})
+    offers = await MerchantAgent("b").get_offers(item)
+    offer = [o for o in offers if o.product_id == "B-101"][0]     # pick B-101 out of the list
+    assert offer.store == "b"
+    assert offer.quantity == 2
+    assert offer.unit_price == Decimal("18.00")
+    assert offer.shipping == Decimal("9.40")
+    assert offer.tax == Decimal("0")
+    assert offer.landed_cost == Decimal("45.40")
+
+@pytest.mark.anyio
+async def test_get_offers_returns_empty_list_on_timeout():
+    item = Item(query="mouse")
+    offers = await MerchantAgent("b", timeout=0.01).get_offers(item)
+    assert offers == []
