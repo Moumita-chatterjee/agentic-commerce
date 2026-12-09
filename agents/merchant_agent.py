@@ -20,6 +20,13 @@ async def call_tool(session, name, arguments):
         return result.structured_content["result"]
     return json.loads(result.content[0].text)
 
+def matches_attributes(product_attributes, wanted):
+    """True if the product has every wanted attribute with the same value."""
+    for key, value in wanted.items():
+        if product_attributes.get(key) != value:                      # if the product's value for this key is different from the wanted value
+            return False
+    return True
+
 class MerchantAgent:
     """Talks to one store's MCP server and turns its data into offers."""
 
@@ -54,6 +61,8 @@ class MerchantAgent:
                 products = await call_tool(session, "search_products", {"query": item.query})
                 offers = []                                   # ← NEW: empty list before the loop
                 for product in products:
+                    if not matches_attributes(product["attributes"], item.attributes):
+                        continue
                     # 1. stock
                     stock = await call_tool(session, "check_inventory", {"product_id": product["product_id"], "quantity": item.quantity})
                     product["in_stock"] = stock["available"]

@@ -90,12 +90,12 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 **Goal:** One reusable Merchant Agent class that turns a shopping intent into normalized offers from its store.
 
 ### Subtasks
-- [ ] Implement `MerchantAgent` as an MCP client connecting to one store server
-- [ ] Implement `get_offers(intent) -> list[Offer]`:
-  - [ ] Search using structured fields (`query`, `attributes`), never raw user text
-  - [ ] Check stock for each candidate
-  - [ ] Get shipping quote and compute landed cost
-  - [ ] Normalize into `Offer` objects
+- [X] Implement `MerchantAgent` as an MCP client connecting to one store server
+- [X] Implement `get_offers(intent) -> list[Offer]`:
+  - [X] Search using structured fields (`query`, `attributes`), never raw user text
+  - [X] Check stock for each candidate
+  - [X] Get shipping quote and compute landed cost
+  - [X] Normalize into `Offer` objects
 - [X] Handle store errors and timeouts gracefully (return empty list + log)
 - [ ] Instantiate three agents, one per store
 - [ ] Write unit tests for offer normalization and landed-cost calculation
