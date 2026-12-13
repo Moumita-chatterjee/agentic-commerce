@@ -4,7 +4,7 @@ import pytest
 
 from common.schemas import ShoppingIntent
 from orchestrator import intent_parser
-from orchestrator.intent_parser import IntentParseError, check_business_rules, parse_intent
+from orchestrator.intent_parser import IntentParseError, IntentRejected, check_business_rules, parse_intent
 
 
 VALID = {"items": [{"query": "mouse", "quantity": 2, "attributes": {"color": "black"}}]}
@@ -93,3 +93,13 @@ def test_each_item_over_limit_is_reported():
         "You asked for 500 x mouse; the limit is 10 per item.",
         "You asked for 20 x kettle; the limit is 10 per item.",
     ]
+
+
+def test_rule_problem_raises_without_retry(monkeypatch):
+    seen = []
+    too_many = {"items": [{"query": "mouse", "quantity": 500}]}
+    monkeypatch.setattr(intent_parser, "call_llm", fake_llm([too_many], seen))
+    with pytest.raises(IntentRejected) as caught:
+        parse_intent("500 mice", today=TODAY)
+    assert caught.value.problems == ["You asked for 500 x mouse; the limit is 10 per item."]
+    assert len(seen) == 1                           # no retry for rule problems

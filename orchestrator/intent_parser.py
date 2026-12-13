@@ -23,6 +23,14 @@ MAX_QUANTITY = 10                 # per item
 class IntentParseError(Exception):
     """The LLM did not produce a valid ShoppingIntent, even after the retry."""
 
+
+class IntentRejected(Exception):
+    """The intent was understood but breaks a business rule."""
+
+    def __init__(self, problems: list[str]):
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
 # The tool the model must call. Its parameters are generated from the
 # Pydantic model, so the schema and the tool can never get out of step.
 RECORD_INTENT_TOOL = {
@@ -123,7 +131,11 @@ def parse_intent(text: str, today: date | None = None) -> ShoppingIntent:
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             arguments = call_llm(messages)
-            return ShoppingIntent.model_validate(arguments)
+            intent = ShoppingIntent.model_validate(arguments)
+            problems = check_business_rules(intent, today)
+            if problems:
+                raise IntentRejected(problems)
+            return intent
         except BadRequestError as error:
             if not is_tool_use_failed(error):
                 raise                                 # e.g. bad model name: retrying won't help
