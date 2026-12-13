@@ -4,7 +4,8 @@ import pytest
 
 from common.schemas import ShoppingIntent
 from orchestrator import intent_parser
-from orchestrator.intent_parser import IntentParseError, parse_intent
+from orchestrator.intent_parser import IntentParseError, check_business_rules, parse_intent
+
 
 VALID = {"items": [{"query": "mouse", "quantity": 2, "attributes": {"color": "black"}}]}
 INVALID = {"items": [{"name": "mouse"}]}           # 'name' instead of 'query'
@@ -44,3 +45,51 @@ def test_two_invalid_replies_raise(monkeypatch):
     with pytest.raises(IntentParseError):
         parse_intent("2 black mice", today=date(2026, 12, 13))
     assert len(seen) == 2                           # exactly one retry, no more
+
+TODAY = date(2026, 12, 13)
+
+def test_past_deadline_is_a_problem():
+    intent = ShoppingIntent(items=[{"query": "mouse"}], deadline="2026-12-01")   # arrange
+    problems = check_business_rules(intent, TODAY)                                # act
+    assert problems == ["The deadline 2026-12-01 is in the past."]                # assert
+
+
+def test_deadline_today_is_allowed():
+    intent = ShoppingIntent(items=[{"query": "mouse"}], deadline=TODAY)
+    assert check_business_rules(intent, TODAY) == []
+
+
+def test_budget_over_cap_is_a_problem():
+    intent = ShoppingIntent(items=[{"query": "mouse"}], budget={"amount": "5000"})
+    assert check_business_rules(intent, TODAY) == ["The budget 5000 EUR is above the limit of 1000 EUR."]
+
+
+def test_budget_at_cap_is_allowed():
+    intent = ShoppingIntent(items=[{"query": "mouse"}], budget={"amount": "1000"})
+    assert check_business_rules(intent, TODAY) == []
+
+
+def test_no_budget_is_allowed():
+    intent = ShoppingIntent(items=[{"query": "mouse"}])
+    assert check_business_rules(intent, TODAY) == []
+
+
+def test_quantity_over_limit_is_a_problem():
+    intent = ShoppingIntent(items=[{"query": "mouse", "quantity": 500}])
+    assert check_business_rules(intent, TODAY) == ["You asked for 500 x mouse; the limit is 10 per item."]
+
+
+def test_quantity_at_limit_is_allowed():
+    intent = ShoppingIntent(items=[{"query": "mouse", "quantity": 10}])
+    assert check_business_rules(intent, TODAY) == []
+
+
+def test_each_item_over_limit_is_reported():
+    intent = ShoppingIntent(items=[
+        {"query": "mouse", "quantity": 500},
+        {"query": "kettle", "quantity": 20},
+    ])
+    assert check_business_rules(intent, TODAY) == [
+        "You asked for 500 x mouse; the limit is 10 per item.",
+        "You asked for 20 x kettle; the limit is 10 per item.",
+    ]
