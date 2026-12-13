@@ -114,8 +114,8 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 
 ### Subtasks
 - [x] Write system prompt (include today's date; rules for dates, budgets, and missing info)
-- [ ] Implement LLM extraction using tool calling with forced tool choice
-- [ ] Generate tool input schema from `ShoppingIntent.model_json_schema()`
+- [x] Implement LLM extraction using tool calling with forced tool choice
+- [x] Generate tool input schema from `ShoppingIntent.model_json_schema()`
 - [ ] Validate with Pydantic; retry once with the validation error on failure
 - [ ] Add business-rule checks (deadline not in past, budget under hard cap, quantity limits)
 - [ ] Handle `missing_info` by returning a clarifying question instead of searching
