@@ -113,7 +113,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 **Goal:** Reliably turn natural-language requests into a validated `ShoppingIntent`.
 
 ### Subtasks
-- [ ] Write system prompt (include today's date; rules for dates, budgets, and missing info)
+- [x] Write system prompt (include today's date; rules for dates, budgets, and missing info)
 - [ ] Implement LLM extraction using tool calling with forced tool choice
 - [ ] Generate tool input schema from `ShoppingIntent.model_json_schema()`
 - [ ] Validate with Pydantic; retry once with the validation error on failure
