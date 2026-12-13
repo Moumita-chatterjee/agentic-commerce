@@ -3,6 +3,7 @@
 import json
 import logging
 from datetime import date
+from decimal import Decimal
 
 from dotenv import load_dotenv
 from groq import BadRequestError, Groq
@@ -15,6 +16,8 @@ logger = logging.getLogger(__name__)
 
 MODEL = "openai/gpt-oss-120b"
 MAX_ATTEMPTS = 2          # first try + one retry with the error message
+MAX_BUDGET = Decimal("1000")      # hard cap in EUR; a bigger budget is probably a parsing mistake
+MAX_QUANTITY = 10                 # per item
 
 
 class IntentParseError(Exception):
@@ -137,3 +140,18 @@ def parse_intent(text: str, today: date | None = None) -> ShoppingIntent:
         })
 
     raise IntentParseError(f"no valid intent after {MAX_ATTEMPTS} attempts") from last_error
+
+
+def check_business_rules(intent: ShoppingIntent, today: date) -> list[str]:
+    """Return a list of problems with the intent; an empty list means it is acceptable."""
+    problems = []
+    if intent.deadline is not None and intent.deadline < today:
+        problems.append(f"The deadline {intent.deadline} is in the past.")
+
+    if intent.budget is not None and intent.budget.amount > MAX_BUDGET:
+        problems.append(f"The budget {intent.budget.amount} EUR is above the limit of {MAX_BUDGET} EUR.")
+
+    for item in intent.items:
+        if item.quantity > MAX_QUANTITY:
+            problems.append(f"You asked for {item.quantity} x {item.query}; the limit is {MAX_QUANTITY} per item.")
+    return problems
