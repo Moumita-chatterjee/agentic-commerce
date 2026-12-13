@@ -1,6 +1,7 @@
 mcp>=2,<3
 pydantic
 anthropic
+groq
 stripe
 streamlit
 pytest
