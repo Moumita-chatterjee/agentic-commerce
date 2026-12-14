@@ -1,5 +1,7 @@
-from common.schemas import Budget, Offer
-from orchestrator.constraints import within_budget
+from datetime import date
+
+from common.schemas import Budget, Offer, ShoppingIntent
+from orchestrator.constraints import check_offer, meets_deadline, within_budget
 
 
 def make_offer(**changes):
@@ -32,3 +34,39 @@ def test_per_item_budget_includes_shipping():
 
 def test_no_budget_always_fits():
     assert within_budget(make_offer(), None)
+
+
+def test_offer_before_deadline_fits():
+    assert meets_deadline(make_offer(), date(2026, 12, 18))
+
+
+def test_offer_on_deadline_day_fits():
+    assert meets_deadline(make_offer(), date(2026, 12, 15))
+
+
+def test_offer_after_deadline_does_not_fit():
+    assert not meets_deadline(make_offer(), date(2026, 12, 14))
+
+
+def test_no_deadline_always_fits():
+    assert meets_deadline(make_offer(), None)
+
+
+def make_intent(**changes):
+    """2 mice with no budget and no deadline; pass keyword args to add constraints."""
+    return ShoppingIntent(items=[{"query": "mouse", "quantity": 2}], **changes)
+
+
+def test_offer_meeting_all_constraints_has_no_reasons():
+    intent = make_intent(budget={"amount": "50"}, deadline="2026-12-18")
+    assert check_offer(make_offer(), intent) == []
+
+
+def test_out_of_stock_offer_is_reported():
+    assert check_offer(make_offer(in_stock=False), make_intent()) == ["out of stock"]
+
+
+def test_every_failed_constraint_is_reported():
+    intent = make_intent(budget={"amount": "30"}, deadline="2026-12-14")
+    offer = make_offer(in_stock=False)
+    assert check_offer(offer, intent) == ["out of stock", "over budget", "arrives too late"]
