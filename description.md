@@ -119,13 +119,13 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [x] Validate with Pydantic; retry once with the validation error on failure
 - [X] Add business-rule checks (deadline not in past, budget under hard cap, quantity limits)
 - [X] Handle `missing_info` by returning a clarifying question instead of searching
-- [ ] Build a golden test set of 20–30 requests with expected JSON (include tricky cases: "each" vs "total", "next Monday", slang like "60 bucks", no budget, multiple items)
+- [x] Build a golden test set of 20–30 requests with expected JSON (include tricky cases: "each" vs "total", "next Monday", slang like "60 bucks", no budget, multiple items)
 
 ### Deliverables
 - `orchestrator/intent_parser.py`, `tests/golden_intents.json`, `tests/test_intent_parser.py`
 
 ### Done when
-- [ ] Golden set passes with high field-level accuracy and failures are understood
+- [x] Golden set passes with high field-level accuracy and failures are understood
 
 ---
 
