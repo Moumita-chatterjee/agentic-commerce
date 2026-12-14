@@ -15,16 +15,16 @@ GOLDEN_FILE = Path(__file__).parent.parent / "tests" / "golden_intents.json"
 FIELDS = ["items", "budget", "deadline", "priority", "missing_info"]
 
 
-def run_case(text: str, today: date) -> tuple[str, ShoppingIntent | None]:
-    """Run one request; return the outcome name and the intent (None if there is none)."""
+def run_case(text: str, today: date) -> tuple[str, ShoppingIntent | None, str]:
+    """Run one request; return the outcome name, the intent (or None) and any details."""
     try:
-        return "intent", parse_intent(text, today=today)
-    except NeedsClarification:
-        return "clarify", None
-    except IntentRejected:
-        return "reject", None
-    except IntentParseError:
-        return "error", None
+        return "intent", parse_intent(text, today=today), ""
+    except NeedsClarification as error:
+        return "clarify", None, str(error.questions)
+    except IntentRejected as error:
+        return "reject", None, str(error.problems)
+    except IntentParseError as error:
+        return "error", None, str(error.__cause__)
 
 
 def compare(expected: ShoppingIntent, got: ShoppingIntent) -> dict[str, bool]:
@@ -48,9 +48,11 @@ def main():
     for case in cases:
         today = date.fromisoformat(case["today"])
         want = case.get("outcome", "intent")
-        outcome, intent = run_case(case["text"], today)
+        outcome, intent, detail = run_case(case["text"], today)
         if outcome != want:
             print(f"{case['id']:<28} outcome ✗  (expected {want}, got {outcome})")
+            if detail:
+                print(f"    {detail}")
             continue
         outcome_ok += 1
         if outcome != "intent":
@@ -61,6 +63,9 @@ def main():
         result = compare(expected, intent)
         marks = "  ".join(f"{field} {'✓' if ok else '✗'}" for field, ok in result.items())
         print(f"{case['id']:<28} {marks}")
+        for field, ok in result.items():
+            if not ok:
+                print(f"    {field}: expected {getattr(expected, field)!r}, got {getattr(intent, field)!r}")
         for field, ok in result.items():
             if ok:
                 totals[field] += 1
