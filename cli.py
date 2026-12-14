@@ -1,0 +1,53 @@
+"""Command-line demo: type a shopping request, see ranked, constraint-checked offers (M4)."""
+
+import asyncio
+
+from agents.merchant_agent import create_agents
+from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
+from orchestrator.orchestrator import explain_no_offers, find_offers
+
+TOP_N = 3                 # how many offers to show per item
+
+
+def show_offer(rank, offer):
+    """Print one offer on one line, with the landed cost broken down."""
+    print(f"  {rank}. {offer.name} [store {offer.store.upper()}]  {offer.landed_cost} EUR "
+          f"({offer.unit_price} x {offer.quantity} + {offer.shipping} shipping), arrives {offer.delivery_date}")
+
+
+def handle(text):
+    """Turn one request into printed recommendations."""
+    try:
+        intent = parse_intent(text)
+    except NeedsClarification as error:
+        for question in error.questions:
+            print(f"? {question}")
+        return
+    except IntentRejected as error:
+        for problem in error.problems:
+            print(f"✗ {problem}")
+        return
+    except IntentParseError:
+        print("Sorry, I couldn't understand that. Please rephrase your request.")
+        return
+    results = asyncio.run(find_offers(intent, create_agents()))
+    for result in results:
+        print(f"\n{result.item.quantity} x {result.item.query}")
+        if not result.valid:
+            print("  " + explain_no_offers(result))
+            continue
+        for rank, offer in enumerate(result.valid[:TOP_N], start=1):
+            show_offer(rank, offer)
+
+
+def main():
+    print("Type a shopping request (press Enter on an empty line to quit).")
+    while True:
+        text = input("\n> ").strip()
+        if not text:
+            break
+        handle(text)
+
+
+if __name__ == "__main__":
+    main()
