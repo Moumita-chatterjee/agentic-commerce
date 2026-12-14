@@ -196,5 +196,35 @@
       "priority": "cheapest",
       "missing_info": []
     }
+  },
+  {
+    "id": "reject-past-deadline",
+    "text": "a webcam by last friday",
+    "today": "2026-12-14",
+    "outcome": "reject"
+  },
+  {
+    "id": "reject-budget-cap",
+    "text": "headphones, budget 2000 euros",
+    "today": "2026-12-14",
+    "outcome": "reject"
+  },
+  {
+    "id": "clarify-no-product",
+    "text": "I want to buy something under 50 euros",
+    "today": "2026-12-14",
+    "outcome": "clarify"
+  },
+  {
+    "id": "combined-all-fields",
+    "text": "3 white mice within 3 days, 50 total",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "mouse", "quantity": 3, "attributes": {"color": "white"}}],
+      "budget": {"amount": "50", "currency": "EUR", "scope": "total"},
+      "deadline": "2026-12-17",
+      "priority": "cheapest",
+      "missing_info": []
+    }
   }
 ]
