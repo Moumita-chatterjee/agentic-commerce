@@ -29,7 +29,7 @@ async def test_find_offers_keeps_items_apart():
     results = await find_offers(intent, [store_a, store_b])
     assert [r.item.query for r in results] == ["keyboard", "mouse"]
     assert [o.product_id for o in results[0].valid] == ["A-1"]
-    assert [o.product_id for o in results[1].valid] == ["A-2", "B-2"]
+    assert [o.product_id for o in results[1].valid] == ["B-2", "A-2"]      # ranked: cheapest first
 
 
 @pytest.mark.anyio

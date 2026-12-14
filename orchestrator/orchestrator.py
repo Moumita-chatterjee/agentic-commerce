@@ -6,11 +6,12 @@ from dataclasses import dataclass
 
 from common.schemas import Item, Offer, ShoppingIntent
 from orchestrator.constraints import split_offers
+from orchestrator.ranker import rank_offers
 
 
 @dataclass
 class ItemResult:
-    """Everything the stores offered for one requested item, after the constraint check."""
+    """Everything the stores offered for one requested item, after the constraint check (valid: best first)."""
     item: Item
     valid: list[Offer]
     rejected: list[tuple[Offer, list[str]]]
@@ -28,7 +29,7 @@ async def find_offers(intent: ShoppingIntent, agents) -> list[ItemResult]:
     results = []
     for item, offers in zip(intent.items, all_offers):
         valid, rejected = split_offers(offers, intent)
-        results.append(ItemResult(item=item, valid=valid, rejected=rejected))
+        results.append(ItemResult(item=item, valid=rank_offers(valid, intent.priority), rejected=rejected))
     return results
 
 
