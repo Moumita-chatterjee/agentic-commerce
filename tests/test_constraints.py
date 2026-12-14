@@ -1,7 +1,13 @@
 from datetime import date
 
 from common.schemas import Budget, Offer, ShoppingIntent
-from orchestrator.constraints import check_offer, meets_deadline, split_offers, within_budget
+from orchestrator.constraints import (
+    cart_within_budget,
+    check_offer,
+    meets_deadline,
+    split_offers,
+    within_budget,
+)
 
 
 def make_offer(**changes):
@@ -89,3 +95,22 @@ def test_split_all_offers_rejected():
 
 def test_split_no_offers_at_all():
     assert split_offers([], make_intent()) == ([], [])
+
+
+def test_cart_over_total_budget_together():
+    # each offer fits 80 on its own, but together they cost 95
+    keyboard = make_offer(product_id="A-1", unit_price="70", quantity=1, shipping="0")
+    mouse = make_offer(product_id="A-2", unit_price="25", quantity=1, shipping="0")
+    assert not cart_within_budget([keyboard, mouse], Budget(amount="80"))
+
+
+def test_cart_exactly_at_total_budget_fits():
+    keyboard = make_offer(product_id="A-1", unit_price="55", quantity=1, shipping="0")
+    mouse = make_offer(product_id="A-2", unit_price="25", quantity=1, shipping="0")
+    assert cart_within_budget([keyboard, mouse], Budget(amount="80"))
+
+
+def test_cart_with_per_item_budget_or_no_budget_fits():
+    offers = [make_offer(), make_offer()]
+    assert cart_within_budget(offers, Budget(amount="1", scope="per_item"))
+    assert cart_within_budget(offers, None)

@@ -1,6 +1,7 @@
 """Deterministic constraint checks: plain Python, no LLM (M4)."""
 
 from datetime import date
+from decimal import Decimal
 
 from common.schemas import Budget, Offer, ShoppingIntent
 
@@ -44,3 +45,11 @@ def split_offers(offers: list[Offer], intent: ShoppingIntent) -> tuple[list[Offe
         else:
             valid.append(offer)
     return valid, rejected
+
+
+def cart_within_budget(offers: list[Offer], budget: Budget | None) -> bool:
+    """True if the chosen offers together fit a total budget (each offer was already checked on its own)."""
+    if budget is None or budget.scope == "per_item":
+        return True
+    total = sum((offer.landed_cost for offer in offers), Decimal("0"))
+    return total <= budget.amount
