@@ -142,7 +142,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [X] Unit-test edge cases (exactly at budget, no deadline, all offers rejected)
 - [X] Implement ranker (sort by landed cost; optional weighting for `priority`)
 - [ ] Generate a short LLM explanation of the top 3 options (explanation only, not decisions)
-- [ ] Return a helpful message when no offer meets constraints (say which constraint failed)
+- [X] Return a helpful message when no offer meets constraints (say which constraint failed)
 - [ ] Build a CLI: type a request → see ranked, constraint-checked results
 
 ### Deliverables

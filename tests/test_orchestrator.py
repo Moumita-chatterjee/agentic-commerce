@@ -1,7 +1,7 @@
 import pytest
 
-from common.schemas import Offer, ShoppingIntent
-from orchestrator.orchestrator import find_offers
+from common.schemas import Item, Offer, ShoppingIntent
+from orchestrator.orchestrator import ItemResult, explain_no_offers, find_offers
 
 
 def make_offer(product_id, landed, in_stock=True):
@@ -39,3 +39,30 @@ async def test_find_offers_splits_valid_and_rejected():
     [result] = await find_offers(intent, [store])
     assert [o.product_id for o in result.valid] == ["A-2"]
     assert [(o.product_id, reasons) for o, reasons in result.rejected] == [("A-3", ["out of stock"])]
+
+
+def test_explain_when_nothing_was_found():
+    result = ItemResult(item=Item(query="keyboard"), valid=[], rejected=[])
+    assert explain_no_offers(result) == 'No store has "keyboard" matching your request.'
+
+
+def test_explain_counts_each_reason():
+    rejected = [
+        (make_offer("A-1", "90"), ["over budget"]),
+        (make_offer("B-1", "95"), ["over budget"]),
+        (make_offer("C-1", "70"), ["arrives too late"]),
+    ]
+    result = ItemResult(item=Item(query="keyboard"), valid=[], rejected=rejected)
+    assert explain_no_offers(result) == (
+        'No offer for "keyboard" meets your constraints (3 checked): '
+        "over budget (2), arrives too late (1)."
+    )
+
+
+def test_explain_offer_failing_two_constraints():
+    rejected = [(make_offer("A-1", "90"), ["over budget", "arrives too late"])]
+    result = ItemResult(item=Item(query="keyboard"), valid=[], rejected=rejected)
+    assert explain_no_offers(result) == (
+        'No offer for "keyboard" meets your constraints (1 checked): '
+        "over budget (1), arrives too late (1)."
+    )

@@ -1,6 +1,7 @@
 """Coordinate the Merchant Agents: collect, check and rank offers (M4)."""
 
 import asyncio
+from collections import Counter
 from dataclasses import dataclass
 
 from common.schemas import Item, Offer, ShoppingIntent
@@ -29,3 +30,13 @@ async def find_offers(intent: ShoppingIntent, agents) -> list[ItemResult]:
         valid, rejected = split_offers(offers, intent)
         results.append(ItemResult(item=item, valid=valid, rejected=rejected))
     return results
+
+
+def explain_no_offers(result: ItemResult) -> str:
+    """Say why an item has no valid offer: nothing found, or how often each constraint failed."""
+    name = result.item.query
+    if not result.rejected:
+        return f'No store has "{name}" matching your request.'
+    counts = Counter(reason for _, reasons in result.rejected for reason in reasons)
+    parts = [f"{reason} ({count})" for reason, count in counts.most_common()]
+    return f'No offer for "{name}" meets your constraints ({len(result.rejected)} checked): ' + ", ".join(parts) + "."
