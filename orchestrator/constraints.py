@@ -31,3 +31,16 @@ def check_offer(offer: Offer, intent: ShoppingIntent) -> list[str]:
     if not meets_deadline(offer, intent.deadline):
         reasons.append("arrives too late")
     return reasons
+
+
+def split_offers(offers: list[Offer], intent: ShoppingIntent) -> tuple[list[Offer], list[tuple[Offer, list[str]]]]:
+    """Separate offers that pass every constraint from those that fail, keeping each one's reasons."""
+    valid = []
+    rejected = []
+    for offer in offers:
+        reasons = check_offer(offer, intent)
+        if reasons:
+            rejected.append((offer, reasons))
+        else:
+            valid.append(offer)
+    return valid, rejected

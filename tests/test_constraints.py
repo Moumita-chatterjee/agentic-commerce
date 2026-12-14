@@ -1,7 +1,7 @@
 from datetime import date
 
 from common.schemas import Budget, Offer, ShoppingIntent
-from orchestrator.constraints import check_offer, meets_deadline, within_budget
+from orchestrator.constraints import check_offer, meets_deadline, split_offers, within_budget
 
 
 def make_offer(**changes):
@@ -70,3 +70,22 @@ def test_every_failed_constraint_is_reported():
     intent = make_intent(budget={"amount": "30"}, deadline="2026-12-14")
     offer = make_offer(in_stock=False)
     assert check_offer(offer, intent) == ["out of stock", "over budget", "arrives too late"]
+
+
+def test_split_keeps_valid_and_rejected_apart():
+    cheap = make_offer(product_id="A-101", shipping="0")              # 36.00
+    pricey = make_offer(product_id="B-101")                          # 45.40
+    valid, rejected = split_offers([cheap, pricey], make_intent(budget={"amount": "40"}))
+    assert valid == [cheap]
+    assert rejected == [(pricey, ["over budget"])]
+
+
+def test_split_all_offers_rejected():
+    offers = [make_offer(in_stock=False), make_offer(delivery_date="2026-12-30")]
+    valid, rejected = split_offers(offers, make_intent(deadline="2026-12-20"))
+    assert valid == []
+    assert [reasons for _, reasons in rejected] == [["out of stock"], ["arrives too late"]]
+
+
+def test_split_no_offers_at_all():
+    assert split_offers([], make_intent()) == ([], [])
