@@ -37,5 +37,17 @@
       "priority": "cheapest",
       "missing_info": []
     }
+  },
+  {
+    "id": "vague-kitchen",
+    "text": "something nice for my kitchen",
+    "today": "2026-12-14",
+    "outcome": "clarify"
+  },
+  {
+    "id": "too-many-mice",
+    "text": "I want 50 wireless mice",
+    "today": "2026-12-14",
+    "outcome": "reject"
   }
 ]
