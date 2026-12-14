@@ -97,5 +97,53 @@
       "priority": "cheapest",
       "missing_info": []
     }
+  },
+  {
+    "id": "budget-each",
+    "text": "3 usb-c cables 1m, 10 euros each",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "usb-c cable", "quantity": 3, "attributes": {"length": "1m"}}],
+      "budget": {"amount": "10", "currency": "EUR", "scope": "per_item"},
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "budget-apiece",
+    "text": "4 white mice, at most 12 apiece",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "mouse", "quantity": 4, "attributes": {"color": "white"}}],
+      "budget": {"amount": "12", "currency": "EUR", "scope": "per_item"},
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "budget-total-implicit",
+    "text": "2 kettles for 80",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "kettle", "quantity": 2, "attributes": {}}],
+      "budget": {"amount": "80", "currency": "EUR", "scope": "total"},
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "budget-euro-sign",
+    "text": "a webcam under €45",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "webcam", "quantity": 1, "attributes": {}}],
+      "budget": {"amount": "45", "currency": "EUR", "scope": "total"},
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
   }
 ]
