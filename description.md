@@ -135,10 +135,10 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 
 ### Subtasks
 - [ ] Implement Orchestrator that fans out to all Merchant Agents in parallel (`asyncio.gather`)
-- [ ] Implement deterministic constraint check (plain Python, no LLM):
-  - [ ] `landed_cost <= budget`
-  - [ ] `delivery_date <= deadline`
-  - [ ] item in stock for requested quantity
+- [X] Implement deterministic constraint check (plain Python, no LLM):
+  - [X] `landed_cost <= budget`
+  - [X] `delivery_date <= deadline`
+  - [X] item in stock for requested quantity
 - [ ] Unit-test edge cases (exactly at budget, no deadline, all offers rejected)
 - [ ] Implement ranker (sort by landed cost; optional weighting for `priority`)
 - [ ] Generate a short LLM explanation of the top 3 options (explanation only, not decisions)
