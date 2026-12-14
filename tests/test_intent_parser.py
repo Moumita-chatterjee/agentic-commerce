@@ -4,7 +4,13 @@ import pytest
 
 from common.schemas import ShoppingIntent
 from orchestrator import intent_parser
-from orchestrator.intent_parser import IntentParseError, IntentRejected, check_business_rules, parse_intent
+from orchestrator.intent_parser import (
+    IntentParseError,
+    IntentRejected,
+    NeedsClarification,
+    check_business_rules,
+    parse_intent,
+)
 
 
 VALID = {"items": [{"query": "mouse", "quantity": 2, "attributes": {"color": "black"}}]}
@@ -103,3 +109,23 @@ def test_rule_problem_raises_without_retry(monkeypatch):
         parse_intent("500 mice", today=TODAY)
     assert caught.value.problems == ["You asked for 500 x mouse; the limit is 10 per item."]
     assert len(seen) == 1                           # no retry for rule problems
+
+
+def test_missing_info_asks_the_user(monkeypatch):
+    seen = []
+    vague = {"items": [{"query": "kitchen item"}],
+             "missing_info": ["What kind of kitchen item are you looking for?"]}
+    monkeypatch.setattr(intent_parser, "call_llm", fake_llm([vague], seen))
+    with pytest.raises(NeedsClarification) as caught:
+        parse_intent("something for my kitchen", today=TODAY)
+    assert caught.value.questions == ["What kind of kitchen item are you looking for?"]
+    assert len(seen) == 1                           # no retry: only the user can answer
+
+
+def test_rule_problem_comes_before_missing_info(monkeypatch):
+    seen = []
+    vague_and_too_many = {"items": [{"query": "kitchen item", "quantity": 500}],
+                          "missing_info": ["What kind of kitchen item are you looking for?"]}
+    monkeypatch.setattr(intent_parser, "call_llm", fake_llm([vague_and_too_many], seen))
+    with pytest.raises(IntentRejected):
+        parse_intent("500 things for my kitchen", today=TODAY)

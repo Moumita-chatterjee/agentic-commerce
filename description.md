@@ -118,7 +118,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [x] Generate tool input schema from `ShoppingIntent.model_json_schema()`
 - [x] Validate with Pydantic; retry once with the validation error on failure
 - [X] Add business-rule checks (deadline not in past, budget under hard cap, quantity limits)
-- [ ] Handle `missing_info` by returning a clarifying question instead of searching
+- [X] Handle `missing_info` by returning a clarifying question instead of searching
 - [ ] Build a golden test set of 20–30 requests with expected JSON (include tricky cases: "each" vs "total", "next Monday", slang like "60 bucks", no budget, multiple items)
 
 ### Deliverables

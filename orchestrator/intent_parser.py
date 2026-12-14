@@ -31,6 +31,15 @@ class IntentRejected(Exception):
         super().__init__("; ".join(problems))
         self.problems = problems
 
+
+class NeedsClarification(Exception):
+    """The request is too vague to search for; the user must answer these questions first."""
+
+    def __init__(self, questions: list[str]):
+        super().__init__("; ".join(questions))
+        self.questions = questions
+
+
 # The tool the model must call. Its parameters are generated from the
 # Pydantic model, so the schema and the tool can never get out of step.
 RECORD_INTENT_TOOL = {
@@ -135,6 +144,8 @@ def parse_intent(text: str, today: date | None = None) -> ShoppingIntent:
             problems = check_business_rules(intent, today)
             if problems:
                 raise IntentRejected(problems)
+            if intent.missing_info:
+                raise NeedsClarification(intent.missing_info)
             return intent
         except BadRequestError as error:
             if not is_tool_use_failed(error):
