@@ -49,5 +49,53 @@
     "text": "I want 50 wireless mice",
     "today": "2026-12-14",
     "outcome": "reject"
+  },
+  {
+    "id": "date-next-monday",
+    "text": "need a webcam by next monday",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "webcam", "quantity": 1, "attributes": {}}],
+      "budget": null,
+      "deadline": "2026-12-21",
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "date-same-weekday",
+    "text": "headphones by monday",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "headphones", "quantity": 1, "attributes": {}}],
+      "budget": null,
+      "deadline": "2026-12-21",
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "date-tomorrow",
+    "text": "a kettle by tomorrow",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "kettle", "quantity": 1, "attributes": {}}],
+      "budget": null,
+      "deadline": "2026-12-15",
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "date-within-days",
+    "text": "a keyboard within 5 days",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "keyboard", "quantity": 1, "attributes": {}}],
+      "budget": null,
+      "deadline": "2026-12-19",
+      "priority": "cheapest",
+      "missing_info": []
+    }
   }
 ]
