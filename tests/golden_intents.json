@@ -1,0 +1,41 @@
+[
+  {
+    "id": "mice-budget-friday",
+    "text": "2 black mice under 60 bucks total by friday",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "mouse", "quantity": 2, "attributes": {"color": "black"}}],
+      "budget": {"amount": "60", "currency": "EUR", "scope": "total"},
+      "deadline": "2026-12-18",
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "two-items-each-asap",
+    "text": "a 2m usb-c cable and a kettle, max 15 each, asap",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [
+        {"query": "usb-c cable", "quantity": 1, "attributes": {"length": "2m"}},
+        {"query": "kettle", "quantity": 1, "attributes": {}}
+      ],
+      "budget": {"amount": "15", "currency": "EUR", "scope": "per_item"},
+      "deadline": null,
+      "priority": "fastest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "single-item-no-extras",
+    "text": "I need a power bank",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "power bank", "quantity": 1, "attributes": {}}],
+      "budget": null,
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  }
+]
