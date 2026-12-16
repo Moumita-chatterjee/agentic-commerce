@@ -2,13 +2,12 @@
 
 import asyncio
 import textwrap
-from decimal import Decimal
 
 from agents.merchant_agent import create_agents
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
-from orchestrator.orchestrator import explain_no_offers, find_offers
+from orchestrator.orchestrator import build_cart, explain_no_offers, find_offers
 
 TOP_N = 3                 # how many offers to show per item
 
@@ -25,20 +24,18 @@ def show_offer(rank, offer):
           f"({offer.unit_price} x {offer.quantity} + {offer.shipping} shipping), arrives {offer.delivery_date}")
 
 
-def show_cart(results, budget):
-    """Print the top pick for each item and the cart total."""
-    picks = [result.valid[0] for result in results]
-    total = sum((offer.landed_cost for offer in picks), Decimal("0"))
+def show_cart(cart, budget):
+    """Print the cart: one line per offer, the total and the total-budget check."""
     print("\nYour cart:")
-    for offer in picks:
+    for offer in cart.offers:
         print(f"  {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR")
-    print(f"  Total: {total} EUR")
+    print(f"  Total: {cart.total} EUR")
     if budget is None or budget.scope == "per_item":
         return
-    if cart_within_budget(picks, budget):
+    if cart_within_budget(cart.offers, budget):
         print(f"  ✓ within your {budget.amount} EUR total budget")
     else:
-        print(f"  ✗ over your {budget.amount} EUR total budget by {total - budget.amount} EUR")
+        print(f"  ✗ over your {budget.amount} EUR total budget by {cart.total - budget.amount} EUR")
 
 
 def handle(text):
@@ -67,8 +64,9 @@ def handle(text):
         explanation = explain_top_offers(result.item, result.valid[:TOP_N], intent.priority)
         if explanation:
             print(textwrap.fill(explanation, width=90, initial_indent="  → ", subsequent_indent="    "))
-    if all(result.valid for result in results):
-        show_cart(results, intent.budget)
+    cart = build_cart(results)
+    if cart:
+        show_cart(cart, intent.budget)
 
 
 def main():

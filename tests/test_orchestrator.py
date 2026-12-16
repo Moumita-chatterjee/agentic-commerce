@@ -1,7 +1,7 @@
 import pytest
 
 from common.schemas import Item, Offer, ShoppingIntent
-from orchestrator.orchestrator import ItemResult, explain_no_offers, find_offers
+from orchestrator.orchestrator import ItemResult, build_cart, explain_no_offers, find_offers
 
 
 def make_offer(product_id, landed, in_stock=True):
@@ -66,3 +66,22 @@ def test_explain_offer_failing_two_constraints():
         'No offer for "keyboard" meets your constraints (1 checked): '
         "over budget (1), arrives too late (1)."
     )
+
+
+def test_build_cart_takes_top_pick_of_each_item():
+    results = [
+        ItemResult(item=Item(query="keyboard"), valid=[make_offer("A-1", "70"), make_offer("C-1", "72")], rejected=[]),
+        ItemResult(item=Item(query="mouse"), valid=[make_offer("B-2", "20")], rejected=[]),
+    ]
+    cart = build_cart(results)
+    assert [o.product_id for o in cart.offers] == ["A-1", "B-2"]
+    assert cart.total == 90
+    assert cart.status == "pending_approval"
+
+
+def test_build_cart_none_when_an_item_has_no_offer():
+    results = [
+        ItemResult(item=Item(query="keyboard"), valid=[make_offer("A-1", "70")], rejected=[]),
+        ItemResult(item=Item(query="mouse"), valid=[], rejected=[]),
+    ]
+    assert build_cart(results) is None

@@ -4,7 +4,7 @@ import asyncio
 from collections import Counter
 from dataclasses import dataclass
 
-from common.schemas import Item, Offer, ShoppingIntent
+from common.schemas import Cart, Item, Offer, ShoppingIntent
 from orchestrator.constraints import split_offers
 from orchestrator.ranker import rank_offers
 
@@ -41,3 +41,10 @@ def explain_no_offers(result: ItemResult) -> str:
     counts = Counter(reason for _, reasons in result.rejected for reason in reasons)
     parts = [f"{reason} ({count})" for reason, count in counts.most_common()]
     return f'No offer for "{name}" meets your constraints ({len(result.rejected)} checked): ' + ", ".join(parts) + "."
+
+
+def build_cart(results: list[ItemResult]) -> Cart | None:
+    """The top pick of each item as one Cart, or None if some item has no valid offer."""
+    if not all(result.valid for result in results):
+        return None
+    return Cart(offers=[result.valid[0] for result in results])
