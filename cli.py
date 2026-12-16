@@ -1,8 +1,10 @@
 """Command-line demo: type a shopping request, see ranked, constraint-checked offers (M4)."""
 
 import asyncio
+from decimal import Decimal
 
 from agents.merchant_agent import create_agents
+from orchestrator.constraints import cart_within_budget
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
 from orchestrator.orchestrator import explain_no_offers, find_offers
 
@@ -13,6 +15,22 @@ def show_offer(rank, offer):
     """Print one offer on one line, with the landed cost broken down."""
     print(f"  {rank}. {offer.name} [store {offer.store.upper()}]  {offer.landed_cost} EUR "
           f"({offer.unit_price} x {offer.quantity} + {offer.shipping} shipping), arrives {offer.delivery_date}")
+
+
+def show_cart(results, budget):
+    """Print the top pick for each item and the cart total."""
+    picks = [result.valid[0] for result in results]
+    total = sum((offer.landed_cost for offer in picks), Decimal("0"))
+    print("\nYour cart:")
+    for offer in picks:
+        print(f"  {offer.name} [store {offer.store.upper()}]  {offer.landed_cost} EUR")
+    print(f"  Total: {total} EUR")
+    if budget is None or budget.scope == "per_item":
+        return
+    if cart_within_budget(picks, budget):
+        print(f"  ✓ within your {budget.amount} EUR total budget")
+    else:
+        print(f"  ✗ over your {budget.amount} EUR total budget by {total - budget.amount} EUR")
 
 
 def handle(text):
@@ -38,6 +56,8 @@ def handle(text):
             continue
         for rank, offer in enumerate(result.valid[:TOP_N], start=1):
             show_offer(rank, offer)
+    if all(result.valid for result in results):
+        show_cart(results, intent.budget)
 
 
 def main():
