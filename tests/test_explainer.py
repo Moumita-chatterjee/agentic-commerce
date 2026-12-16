@@ -1,7 +1,9 @@
 from datetime import date
+from types import SimpleNamespace
 
 from common.schemas import Item, Offer
-from orchestrator.explainer import SYSTEM_PROMPT, build_explain_messages, offer_facts
+from orchestrator import explainer
+from orchestrator.explainer import SYSTEM_PROMPT, build_explain_messages, explain_top_offers, offer_facts
 
 
 def make_offer(product_id, unit_price, color):
@@ -32,3 +34,36 @@ def test_build_explain_messages_has_rules_then_facts():
     assert messages[0]["content"] == SYSTEM_PROMPT
     assert '"17.50"' in messages[1]["content"]
     assert '"cheapest"' in messages[1]["content"]
+
+
+def fake_groq(content=None, error=None):
+    """A stand-in for Groq: returns `content` as the reply, or raises `error`."""
+    def create(**kwargs):
+        if error:
+            raise error
+        message = SimpleNamespace(content=content)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+    completions = SimpleNamespace(create=create)
+    return lambda: SimpleNamespace(chat=SimpleNamespace(completions=completions))
+
+
+ITEM = Item(query="mouse", quantity=2)
+OFFERS = [make_offer("A-1", "6.00", "black")]
+
+
+def test_explain_returns_stripped_text(monkeypatch):
+    monkeypatch.setattr(explainer, "Groq", fake_groq(content="  Cheapest at 17.50 EUR.\n"))
+
+    assert explain_top_offers(ITEM, OFFERS, "cheapest") == "Cheapest at 17.50 EUR."
+
+
+def test_explain_empty_reply_gives_none(monkeypatch):
+    monkeypatch.setattr(explainer, "Groq", fake_groq(content=""))
+
+    assert explain_top_offers(ITEM, OFFERS, "cheapest") is None
+
+
+def test_explain_llm_error_gives_none(monkeypatch):
+    monkeypatch.setattr(explainer, "Groq", fake_groq(error=RuntimeError("network down")))
+
+    assert explain_top_offers(ITEM, OFFERS, "cheapest") is None

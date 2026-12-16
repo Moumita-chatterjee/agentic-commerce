@@ -1,8 +1,14 @@
 """Short plain-language explanation of the top offers (M4). The LLM explains; it never decides."""
 
 import json
+import logging
+
+from groq import Groq
 
 from common.schemas import Item, Offer
+from orchestrator.intent_parser import MODEL
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You explain shopping recommendations in plain language.
 The offers are already ranked by the system, best first, for the user's priority.
@@ -10,6 +16,8 @@ Rules:
 - Use only the facts given. Never invent prices, dates, stores or features.
 - The ranking is final. Do not change it or recommend a different order.
 - Say why offer 1 is first, then the main trade-off versus the others.
+- total_eur is the full price for the whole quantity, shipping included. Never call it a per-item price.
+- Refer to offers by product name and store, not by number.
 - At most 2 sentences. Plain text, no markdown, no lists."""
 
 
@@ -37,3 +45,18 @@ def build_explain_messages(item: Item, offers: list[Offer], priority: str) -> li
                f"Ranked offers: {json.dumps(offer_facts(offers))}")
     return [{"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": content}]
+
+
+def explain_top_offers(item: Item, offers: list[Offer], priority: str) -> str | None:
+    """1-2 sentences on why offer 1 is first, or None if the LLM call fails."""
+    try:
+        response = Groq().chat.completions.create(
+            model=MODEL,
+            messages=build_explain_messages(item, offers, priority),
+            temperature=0,
+        )
+        text = response.choices[0].message.content
+        return text.strip() if text else None
+    except Exception as error:
+        logger.warning("explanation failed: %s", error)
+        return None
