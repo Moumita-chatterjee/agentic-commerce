@@ -141,15 +141,15 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [X] item in stock for requested quantity
 - [X] Unit-test edge cases (exactly at budget, no deadline, all offers rejected)
 - [X] Implement ranker (sort by landed cost; optional weighting for `priority`)
-- [ ] Generate a short LLM explanation of the top 3 options (explanation only, not decisions)
+- [X] Generate a short LLM explanation of the top 3 options (explanation only, not decisions)
 - [X] Return a helpful message when no offer meets constraints (say which constraint failed)
-- [ ] Build a CLI: type a request → see ranked, constraint-checked results
+- [X] Build a CLI: type a request → see ranked, constraint-checked results
 
 ### Deliverables
 - `orchestrator/orchestrator.py`, `orchestrator/constraints.py`, `orchestrator/ranker.py`, `cli.py`
 
 ### Done when
-- [ ] A natural-language request produces correct ranked recommendations in the terminal
+- [X] A natural-language request produces correct ranked recommendations in the terminal
 
 ---
 

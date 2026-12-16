@@ -1,10 +1,12 @@
 """Command-line demo: type a shopping request, see ranked, constraint-checked offers (M4)."""
 
 import asyncio
+import textwrap
 from decimal import Decimal
 
 from agents.merchant_agent import create_agents
 from orchestrator.constraints import cart_within_budget
+from orchestrator.explainer import explain_top_offers
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
 from orchestrator.orchestrator import explain_no_offers, find_offers
 
@@ -62,6 +64,9 @@ def handle(text):
             continue
         for rank, offer in enumerate(result.valid[:TOP_N], start=1):
             show_offer(rank, offer)
+        explanation = explain_top_offers(result.item, result.valid[:TOP_N], intent.priority)
+        if explanation:
+            print(textwrap.fill(explanation, width=90, initial_indent="  → ", subsequent_indent="    "))
     if all(result.valid for result in results):
         show_cart(results, intent.budget)
 
