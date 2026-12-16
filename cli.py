@@ -11,9 +11,15 @@ from orchestrator.orchestrator import explain_no_offers, find_offers
 TOP_N = 3                 # how many offers to show per item
 
 
+def offer_label(offer):
+    """Product name with its attributes, e.g. 'Wireless Mouse M185 (color: white)'."""
+    details = ", ".join(f"{key}: {value}" for key, value in offer.attributes.items())
+    return f"{offer.name} ({details})" if details else offer.name
+
+
 def show_offer(rank, offer):
     """Print one offer on one line, with the landed cost broken down."""
-    print(f"  {rank}. {offer.name} [store {offer.store.upper()}]  {offer.landed_cost} EUR "
+    print(f"  {rank}. {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR "
           f"({offer.unit_price} x {offer.quantity} + {offer.shipping} shipping), arrives {offer.delivery_date}")
 
 
@@ -23,7 +29,7 @@ def show_cart(results, budget):
     total = sum((offer.landed_cost for offer in picks), Decimal("0"))
     print("\nYour cart:")
     for offer in picks:
-        print(f"  {offer.name} [store {offer.store.upper()}]  {offer.landed_cost} EUR")
+        print(f"  {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR")
     print(f"  Total: {total} EUR")
     if budget is None or budget.scope == "per_item":
         return

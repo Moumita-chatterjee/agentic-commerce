@@ -79,6 +79,7 @@ class MerchantAgent:
                         store=self.store,
                         product_id=product["product_id"],
                         name=product["name"],
+                        attributes=product["attributes"],
                         unit_price=product["price"],
                         quantity=item.quantity,
                         shipping=product["shipping"],

@@ -34,6 +34,7 @@ class Offer(StrictModel):
     store: str
     product_id: str
     name: str
+    attributes: dict[str, str] = Field(default_factory=dict)
     unit_price: Decimal = Field(gt=0)
     quantity: int = Field(ge=1)
     shipping: Decimal = Field(ge=0)
