@@ -18,11 +18,15 @@ Rules:
 - Say why offer 1 is first, then the main trade-off versus the others.
 - total_eur is the full price for the whole quantity, shipping included. Never call it a per-item price.
 - Refer to offers by product name and store, not by number.
+- Call an offer the cheapest or the fastest only if its "cheapest" or "fastest" flag is true.
 - At most 2 sentences. Plain text, no markdown, no lists."""
 
 
 def offer_facts(offers: list[Offer]) -> list[dict]:
-    """The only facts the LLM may use: one dict per offer, best first."""
+    """The only facts the LLM may use: one dict per offer, best first.
+    The code compares the offers (cheapest, fastest), so the LLM never has to."""
+    lowest_total = min(offer.landed_cost for offer in offers)
+    earliest = min(offer.delivery_date for offer in offers)
     return [
         {
             "rank": rank,
@@ -32,6 +36,8 @@ def offer_facts(offers: list[Offer]) -> list[dict]:
             "total_eur": str(offer.landed_cost),
             "shipping_eur": str(offer.shipping),
             "arrives": offer.delivery_date.isoformat(),
+            "cheapest": offer.landed_cost == lowest_total,
+            "fastest": offer.delivery_date == earliest,
         }
         for rank, offer in enumerate(offers, start=1)
     ]

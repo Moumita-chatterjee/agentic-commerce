@@ -200,9 +200,9 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 **Goal:** A simple browser demo of the full flow. *(First thing to cut if behind — the CLI is an acceptable fallback.)*
 
 ### Subtasks
-- [ ] Streamlit app with chat-style input
-- [ ] Show clarifying questions when information is missing
-- [ ] Show ranked offers in a comparison table (price, shipping, total, delivery date, store)
+- [X] Streamlit app with chat-style input
+- [X] Show clarifying questions when information is missing
+- [X] Show ranked offers in a comparison table (price, shipping, total, delivery date, store)
 - [ ] Show cart summary with an Approve button
 - [ ] "Pay with" choice of Stripe test card, per store (D16, option A)
 - [ ] On partial payment failure, ask "Buy the rest anyway?" with two buttons (D15)
