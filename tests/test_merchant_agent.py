@@ -54,3 +54,32 @@ async def test_every_agent_returns_offers_for_an_intent(store):
         for offer in offers:
             assert isinstance(offer, Offer)                         # this offer is a real Offer object
             assert offer.store == store
+
+@pytest.mark.anyio
+async def test_requote_unchanged_store_gives_same_offer():
+    item = Item(query="mouse", quantity=2, attributes={"color": "black"})
+    agent = MerchantAgent("b")
+    [offer] = [o for o in await agent.get_offers(item) if o.product_id == "B-101"]
+
+    fresh = await agent.requote(offer)
+
+    assert fresh == offer
+
+
+@pytest.mark.anyio
+async def test_requote_unknown_product_gives_none():
+    item = Item(query="mouse", attributes={"color": "black"})
+    agent = MerchantAgent("b")
+    [offer] = [o for o in await agent.get_offers(item) if o.product_id == "B-101"]
+
+    gone = offer.model_copy(update={"product_id": "B-999"})
+
+    assert await agent.requote(gone) is None
+
+
+@pytest.mark.anyio
+async def test_requote_returns_none_on_timeout():
+    item = Item(query="mouse", attributes={"color": "black"})
+    [offer] = [o for o in await MerchantAgent("b").get_offers(item) if o.product_id == "B-101"]
+
+    assert await MerchantAgent("b", timeout=0.01).requote(offer) is None

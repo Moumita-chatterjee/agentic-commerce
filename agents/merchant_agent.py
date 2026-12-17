@@ -67,6 +67,26 @@ class MerchantAgent:
                     offers.append(await self._quote(session, product, item.quantity))
                 return offers
 
+    async def requote(self, offer):
+        """A fresh Offer for the same product and quantity, or None if the store can't quote it."""
+        try:
+            async with asyncio.timeout(self.timeout):
+                return await self._requote(offer)
+        except Exception:
+            logger.exception("store %s failed to requote %s", self.store, offer.product_id)
+            return None
+
+    async def _requote(self, offer):
+        """Look the product up again and quote it for the same quantity."""
+        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                product = await call_tool(session, "get_product_details", {"product_id": offer.product_id})
+                if "error" in product:
+                    return None                        # product gone: fail closed
+                return await self._quote(session, product, offer.quantity)
+
     async def _quote(self, session, product, quantity):
         """Ask the store for stock and shipping, and build one Offer for this product."""
         line = {"product_id": product["product_id"], "quantity": quantity}
