@@ -153,6 +153,46 @@ def test_checkout_declined_card_saves_no_order(store_copy):
         assert conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0
 
 
+def authorized_order(store):
+    """Create a store cart and authorize it with Stripe; return the checkout result."""
+    cart = server.create_cart([{"product_id": f"{store.upper()}-101", "quantity": 1}])
+    return server.checkout(cart["cart_id"], "test-token", cart["total"])
+
+def test_capture_marks_order_paid(store_copy):
+    order = authorized_order(store_copy)
+    result = server.capture_payment(order["order_id"])
+    assert result["status"] == "paid"
+    assert server.get_order(order["order_id"])["status"] == "paid"
+
+def test_capture_twice_stays_paid(store_copy):
+    order = authorized_order(store_copy)
+    server.capture_payment(order["order_id"])
+    second = server.capture_payment(order["order_id"])                   # e.g. a retry after a lost answer
+    assert second["status"] == "paid"
+
+def test_cancel_marks_order_cancelled(store_copy):
+    order = authorized_order(store_copy)
+    result = server.cancel_payment(order["order_id"])
+    assert result["status"] == "cancelled"
+    assert server.get_order(order["order_id"])["status"] == "cancelled"
+
+def test_cancel_after_paid_is_refused(store_copy):
+    order = authorized_order(store_copy)
+    server.capture_payment(order["order_id"])
+    result = server.cancel_payment(order["order_id"])
+    assert "needs a refund" in result["error"]
+
+def test_capture_after_cancel_is_refused(store_copy):
+    order = authorized_order(store_copy)
+    server.cancel_payment(order["order_id"])
+    result = server.capture_payment(order["order_id"])
+    assert "cannot be captured" in result["error"]
+
+def test_unknown_order_is_refused(store_copy):
+    assert "not found" in server.capture_payment("no-such-order")["error"]
+    assert "not found" in server.cancel_payment("no-such-order")["error"]
+
+
 def test_stripe_key_accepts_test_key(monkeypatch):
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_abc")
     assert server.stripe_key() == "sk_test_abc"

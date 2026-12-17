@@ -316,5 +316,57 @@ def checkout(cart_id: str, approval_token: str, expected_total: str,
             "total": cents_to_price(total_cents), "currency": "EUR", "payment_intent_id": intent.id}
 
 
+def get_order(order_id: str):
+    """One order row, or None."""
+    with connect() as conn:
+        return conn.execute("SELECT * FROM orders WHERE order_id = ?", (order_id.strip(),)).fetchone()
+
+def set_order_status(order_id: str, status: str) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE orders SET status = ? WHERE order_id = ?", (status, order_id))
+
+def order_result(order, status: str) -> dict:
+    return {"order_id": order["order_id"], "status": status, "total": cents_to_price(order["total_cents"]),
+            "currency": "EUR", "payment_intent_id": order["payment_intent_id"]}
+
+
+@mcp.tool()
+def capture_payment(order_id: str) -> dict:
+    """Take the reserved money for an authorized order (D15). Safe to call again: a paid order stays paid."""
+    order = get_order(order_id)
+    if order is None:
+        return {"error": f"Order {order_id} not found"}
+    if order["status"] == "paid":
+        return order_result(order, "paid")                          # already done: nothing to repeat
+    if order["status"] != "authorized":
+        return {"error": f"Order {order_id} is {order['status']} and cannot be captured"}
+    try:
+        stripe.PaymentIntent.capture(order["payment_intent_id"], api_key=stripe_key(),
+                                     idempotency_key=f"capture-{order['order_id']}")
+    except (stripe.StripeError, RuntimeError) as error:
+        return {"error": f"Capture failed: {error}"}
+    set_order_status(order["order_id"], "paid")
+    return order_result(order, "paid")
+
+
+@mcp.tool()
+def cancel_payment(order_id: str) -> dict:
+    """Release the reserved money for an authorized order (D15). Safe to call again: a cancelled order stays cancelled."""
+    order = get_order(order_id)
+    if order is None:
+        return {"error": f"Order {order_id} not found"}
+    if order["status"] == "cancelled":
+        return order_result(order, "cancelled")
+    if order["status"] != "authorized":
+        return {"error": f"Order {order_id} is {order['status']}; a paid order needs a refund, not a cancel"}
+    try:
+        stripe.PaymentIntent.cancel(order["payment_intent_id"], api_key=stripe_key(),
+                                    idempotency_key=f"cancel-{order['order_id']}")
+    except (stripe.StripeError, RuntimeError) as error:
+        return {"error": f"Cancel failed: {error}"}
+    set_order_status(order["order_id"], "cancelled")
+    return order_result(order, "cancelled")
+
+
 if __name__ == "__main__":
     mcp.run()

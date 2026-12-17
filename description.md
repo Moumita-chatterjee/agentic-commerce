@@ -163,8 +163,8 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [X] Require explicit user approval of that exact `cart_id`
 - [X] Before payment, re-check price and stock; abort and show changes if anything differs
 - [X] Create Stripe account in test mode
-- [ ] Implement real `checkout` in stores using Stripe test API
-- [ ] Use idempotency keys on every charge
+- [X] Implement real `checkout` in stores using Stripe test API
+- [X] Use idempotency keys on every charge
 - [ ] Test: successful payment, declined test card, retry without double charge, price change after approval
 
 ### Deliverables
