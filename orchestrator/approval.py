@@ -1,8 +1,9 @@
 """Approval gate (M5): payment only for the exact cart the user approved."""
 
+import asyncio
 from datetime import datetime, timezone
 
-from common.schemas import Cart, StrictModel
+from common.schemas import Cart, Offer, StrictModel
 
 
 class Approval(StrictModel):
@@ -28,3 +29,33 @@ def check_approval(approval: Approval | None, cart: Cart) -> list[str]:
     if approval.content_hash != cart.content_hash:
         problems.append("The cart has changed since you approved it.")
     return problems
+
+
+WATCHED = {"unit_price": "price", "shipping": "shipping", "delivery_date": "arrives"}
+
+
+def describe_changes(old: Offer, new: Offer) -> list[str]:
+    """What changed for one offer since approval, in words the user understands."""
+    label = f"{old.name} [store {old.store.upper()}]"
+    changes = [f"{label}: {word} {getattr(old, field)} → {getattr(new, field)}"
+               for field, word in WATCHED.items()
+               if getattr(old, field) != getattr(new, field)]
+    if not new.in_stock:
+        changes.append(f"{label}: now out of stock")
+    return changes
+
+
+async def recheck_cart(cart: Cart, approval: Approval | None, agents) -> list[str]:
+    """Ask the stores again; problems that block payment, empty means OK to pay."""
+    by_store = {agent.store: agent for agent in agents}
+    fresh = await asyncio.gather(*(by_store[offer.store].requote(offer) for offer in cart.offers))
+    problems = []
+    for old, new in zip(cart.offers, fresh):
+        if new is None:
+            problems.append(f"Store {old.store.upper()} could not confirm {old.name}.")
+        else:
+            problems.extend(describe_changes(old, new))
+    if problems:
+        return problems
+    fresh_cart = Cart(cart_id=cart.cart_id, offers=fresh)
+    return check_approval(approval, fresh_cart)
