@@ -108,6 +108,7 @@ def test_create_cart_returns_cart_id(store_copy):
     result = server.create_cart(items)
     assert "cart_id" in result
     assert Decimal(result["subtotal"]) == price * 2
+    assert Decimal(result["total"]) == Decimal(result["subtotal"]) + Decimal(result["shipping"])
 
 def test_create_cart_rejects_too_many(store_copy):
     items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 999}]

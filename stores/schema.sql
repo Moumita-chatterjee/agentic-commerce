@@ -25,7 +25,8 @@ CREATE TABLE shipping_rates(
 CREATE TABLE carts(
     cart_id TEXT PRIMARY KEY,
     items TEXT NOT NULL,
-    created_at TEXT NOT NULL  
+    shipping_cents INTEGER NOT NULL CHECK (shipping_cents >= 0),
+    created_at TEXT NOT NULL
 );
 
 CREATE TABLE orders(

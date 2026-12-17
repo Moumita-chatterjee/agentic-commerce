@@ -222,17 +222,24 @@ def create_cart(items: list[dict]) -> dict:
             )
             subtotal_cents += row["price_cents"] * quantity
 
+        quote = get_shipping_quote(items)                 # same shipping the user was shown
+        if "error" in quote:
+            return quote
+        shipping_cents = to_cents(Decimal(quote["shipping"]))
+
         cart_id = uuid4().hex
         created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         conn.execute(
-            "INSERT INTO carts VALUES (?, ?, ?)",
-            (cart_id, json.dumps(lines), created_at),
+            "INSERT INTO carts (cart_id, items, shipping_cents, created_at) VALUES (?, ?, ?, ?)",
+            (cart_id, json.dumps(lines), shipping_cents, created_at),
         )
 
     return {
         "cart_id": cart_id,
         "lines": lines,
         "subtotal": cents_to_price(subtotal_cents),
+        "shipping": cents_to_price(shipping_cents),
+        "total": cents_to_price(subtotal_cents + shipping_cents),
         "currency": "EUR",
     }
 
