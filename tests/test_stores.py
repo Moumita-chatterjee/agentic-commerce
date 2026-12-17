@@ -116,6 +116,7 @@ def test_create_cart_rejects_too_many(store_copy):
     assert "error" in result
 
 
+@pytest.mark.stripe
 def test_checkout_authorizes_payment(store_copy):
     items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
@@ -124,6 +125,7 @@ def test_checkout_authorizes_payment(store_copy):
     assert result["total"] == cart["total"]                         # shipping included
     assert result["payment_intent_id"].startswith("pi_")
 
+@pytest.mark.stripe
 def test_checkout_twice_is_blocked(store_copy):
     items = [{"product_id":  f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
@@ -144,6 +146,7 @@ def test_checkout_refuses_a_different_total(store_copy):
     result = server.checkout(cart["cart_id"], "test-token", "0.01")                         # not what the user approved
     assert "differs from the approved" in result["error"]
 
+@pytest.mark.stripe
 def test_checkout_declined_card_saves_no_order(store_copy):
     items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
@@ -158,30 +161,35 @@ def authorized_order(store):
     cart = server.create_cart([{"product_id": f"{store.upper()}-101", "quantity": 1}])
     return server.checkout(cart["cart_id"], "test-token", cart["total"])
 
+@pytest.mark.stripe
 def test_capture_marks_order_paid(store_copy):
     order = authorized_order(store_copy)
     result = server.capture_payment(order["order_id"])
     assert result["status"] == "paid"
     assert server.get_order(order["order_id"])["status"] == "paid"
 
+@pytest.mark.stripe
 def test_capture_twice_stays_paid(store_copy):
     order = authorized_order(store_copy)
     server.capture_payment(order["order_id"])
     second = server.capture_payment(order["order_id"])                   # e.g. a retry after a lost answer
     assert second["status"] == "paid"
 
+@pytest.mark.stripe
 def test_cancel_marks_order_cancelled(store_copy):
     order = authorized_order(store_copy)
     result = server.cancel_payment(order["order_id"])
     assert result["status"] == "cancelled"
     assert server.get_order(order["order_id"])["status"] == "cancelled"
 
+@pytest.mark.stripe
 def test_cancel_after_paid_is_refused(store_copy):
     order = authorized_order(store_copy)
     server.capture_payment(order["order_id"])
     result = server.cancel_payment(order["order_id"])
     assert "needs a refund" in result["error"]
 
+@pytest.mark.stripe
 def test_capture_after_cancel_is_refused(store_copy):
     order = authorized_order(store_copy)
     server.cancel_payment(order["order_id"])
