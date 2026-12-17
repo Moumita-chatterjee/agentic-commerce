@@ -19,9 +19,10 @@ def offer_label(offer):
     return f"{offer.name} ({details})" if details else offer.name
 
 
-def show_offer(rank, offer):
-    """Print one offer on one line, with the landed cost broken down."""
-    print(f"  {rank}. {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR "
+def show_offer(offer, rank=None):
+    """Print one offer on one line, with the landed cost broken down (and its rank, if given)."""
+    prefix = f"{rank}. " if rank else ""
+    print(f"  {prefix}{offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR "
           f"({offer.unit_price} x {offer.quantity} + {offer.shipping} shipping), arrives {offer.delivery_date}")
 
 
@@ -29,7 +30,7 @@ def show_cart(cart, budget):
     """Print the cart: one line per offer, the total and the total-budget check."""
     print("\nYour cart:")
     for offer in cart.offers:
-        print(f"  {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR")
+        show_offer(offer)
     print(f"  Total: {cart.total} EUR")
     if budget is None or budget.scope == "per_item":
         return
@@ -74,7 +75,7 @@ def handle(text):
             print("  " + explain_no_offers(result))
             continue
         for rank, offer in enumerate(result.valid[:TOP_N], start=1):
-            show_offer(rank, offer)
+            show_offer(offer, rank)
         explanation = explain_top_offers(result.item, result.valid[:TOP_N], intent.priority)
         if explanation:
             print(textwrap.fill(explanation, width=90, initial_indent="  → ", subsequent_indent="    "))

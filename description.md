@@ -158,7 +158,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 **Goal:** Safe checkout that only proceeds with explicit human approval of an unchanged cart.
 
 ### Subtasks
-- [ ] Build cart summary: items, stores, price breakdown, delivery dates, total
+- [X] Build cart summary: items, stores, price breakdown, delivery dates, total
 - [X] Generate `cart_id` and `content_hash` (hash of the cart contents)
 - [X] Require explicit user approval of that exact `cart_id`
 - [X] Before payment, re-check price and stock; abort and show changes if anything differs
