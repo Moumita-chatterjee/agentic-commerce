@@ -10,9 +10,11 @@ import streamlit as st
 
 from agents.merchant_agent import create_agents
 from common.labels import offer_label
+from orchestrator.approval import approve
+from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
-from orchestrator.orchestrator import explain_no_offers, find_offers
+from orchestrator.orchestrator import build_cart, explain_no_offers, find_offers
 
 TOP_N = 3                 # how many offers to show per item (same as the CLI)
 
@@ -71,6 +73,22 @@ def search_answer(intent):
     return "\n\n".join(parts), results
 
 
+def cart_summary(cart, budget):
+    """The cart as markdown: one row per offer, the total and the total-budget check."""
+    lines = ["**Your cart**", "",
+             "| Product | Store | Total | Arrives |", "|---|---|---|---|"]
+    for offer in cart.offers:
+        lines.append(f"| {offer_label(offer)} | {offer.store.upper()} | {offer.landed_cost} | {offer.delivery_date} |")
+    lines += ["", f"**Total: {cart.total} EUR**"]
+    if budget is not None and budget.scope != "per_item":
+        if cart_within_budget(cart.offers, budget):
+            lines.append(f"✓ within your {budget.amount} EUR total budget")
+        else:
+            lines.append(f"✗ over your {budget.amount} EUR total budget by {cart.total - budget.amount} EUR. "
+                         "This cart can't be approved.")
+    return "\n".join(lines)
+
+
 st.set_page_config(page_title="Agentic Commerce", page_icon="🛒")
 st.title("🛒 Agentic Commerce")
 st.caption("Tell me what you need. I compare three stores, you approve, then I pay (Stripe test mode).")
@@ -79,13 +97,28 @@ if "messages" not in st.session_state:
     st.session_state.messages = []                   # the chat so far, as (role, text)
 if "pending" not in st.session_state:
     st.session_state.pending = None                  # a request still waiting for the user's answer
+if "stage" not in st.session_state:
+    st.session_state.stage = None                    # None, "cart" (waiting for approval) or "approved"
 
 for role, text in st.session_state.messages:         # redraw the whole chat on every rerun
     with st.chat_message(role):
         st.write(text)
 
+if st.session_state.stage == "cart":                 # drawn only while a cart waits for approval
+    approve_column, cancel_column = st.columns(2)
+    if approve_column.button(f"Approve {st.session_state.cart.total} EUR", type="primary"):
+        st.session_state.approval = approve(st.session_state.cart)
+        st.session_state.stage = "approved"
+        st.session_state.messages.append(("assistant", "✓ Approved. Next: payment."))
+        st.rerun()
+    if cancel_column.button("Not now"):
+        st.session_state.stage = None
+        st.session_state.messages.append(("assistant", "Not approved. Nothing was bought."))
+        st.rerun()
+
 request = st.chat_input("e.g. two white mice and a keyboard under 120 euros total")
 if request:
+    st.session_state.stage = None                    # a new request always takes the old buttons away
     st.session_state.messages.append(("user", request))
     with st.chat_message("user"):                   # show it now, not only after the rerun
         st.write(request)
@@ -102,4 +135,10 @@ if request:
         st.session_state.intent = intent            # kept for step 4 (the budget check)
         st.session_state.results = results          # kept for step 4 (the cart)
         st.session_state.messages.append(("assistant", answer))
+        cart = build_cart(results)
+        if cart:
+            st.session_state.cart = cart
+            st.session_state.messages.append(("assistant", cart_summary(cart, intent.budget)))
+            if cart_within_budget(cart.offers, intent.budget):
+                st.session_state.stage = "cart"
     st.rerun()
