@@ -6,6 +6,8 @@ import sqlite3
 import pytest
 import stripe
 
+import cli
+
 from agents.merchant_agent import MerchantAgent, call_tool
 from common.schemas import ShoppingIntent
 from orchestrator.approval import approve, recheck_cart
@@ -94,3 +96,49 @@ def test_retry_after_lost_answer_does_not_charge_twice(store_dbs):
     asyncio.run(store_b.capture(retry["order_id"]))                     # and a capture retry
     intent = stripe.PaymentIntent.retrieve(first["payment_intent_id"], api_key=stripe_key())
     assert intent.amount_received == intent.amount == to_cents(mouse.landed_cost)     # taken exactly once
+
+
+def test_price_change_after_approval_is_blocked_twice(store_dbs):
+    agents = agents_for(store_dbs)
+    cart = mouse_and_keyboard_cart(agents)
+    approval = approve(cart)
+    mouse = cart.offers[0]
+    with sqlite3.connect(store_dbs / "store_b.db") as conn:              # the store raises the price by 1 EUR
+        conn.execute("UPDATE inventory SET price_cents = price_cents + 100 WHERE product_id = ?",
+                     (mouse.product_id,))
+
+    problems = asyncio.run(recheck_cart(cart, approval, agents))         # guard 1: the re-check
+    assert len(problems) == 1 and "price" in problems[0]
+
+    reply = asyncio.run(agent_for(agents, "b").authorize(mouse, approval.content_hash))   # guard 2: the store
+    assert "differs from the approved" in reply["error"]
+    assert order_statuses(store_dbs, "b") == []
+
+
+def partial_failure_pay(store_dbs, monkeypatch, answer):
+    """Run cli.pay with store C declining and `answer` typed at "Buy the rest anyway?"; return the prompts."""
+    agents = agents_for(store_dbs)
+    cart = mouse_and_keyboard_cart(agents)
+    prompts = []
+    monkeypatch.setenv("DEMO_DECLINE_STORE", "c")
+    monkeypatch.setattr("builtins.input", lambda prompt: prompts.append(prompt) or answer)
+    cli.pay(cart, approve(cart), agents)
+    return cart, prompts
+
+
+def test_partial_failure_user_says_no(store_dbs, monkeypatch, capsys):
+    cart, prompts = partial_failure_pay(store_dbs, monkeypatch, "")           # Enter
+
+    assert prompts == [f"\nBuy the rest anyway for {cart.offers[0].landed_cost} EUR? [y/N] "]
+    assert "Cancelled. Nothing was charged." in capsys.readouterr().out
+    assert order_statuses(store_dbs, "b") == ["cancelled"]
+    assert order_statuses(store_dbs, "c") == []
+
+
+def test_partial_failure_user_says_yes(store_dbs, monkeypatch, capsys):
+    cart, prompts = partial_failure_pay(store_dbs, monkeypatch, "y")
+
+    assert len(prompts) == 1
+    assert "EUR paid" in capsys.readouterr().out
+    assert order_statuses(store_dbs, "b") == ["paid"]
+    assert order_statuses(store_dbs, "c") == []

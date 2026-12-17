@@ -3,7 +3,6 @@ from decimal import Decimal
 from stores import server
 import pytest
 from stores.catalog_data import STORES
-import shutil
 
 def test_product_details_found():
     result = get_product_details("A-101")
@@ -94,11 +93,9 @@ def test_shipping_rejects_unknown_destination():
 
 
 @pytest.fixture(params=list(STORES))
-def store_copy(request, monkeypatch, tmp_path):
+def store_copy(request, monkeypatch, store_dbs):
     store = request.param                               # "a", "b" or "c"
-    test_db = tmp_path / f"store_{store}.db"
-    shutil.copy(server.STORES_DIR / f"store_{store}.db", test_db)                                                 # copy the REAL store file to test_db
-    monkeypatch.setattr(server, "DB_PATH", test_db)
+    monkeypatch.setattr(server, "DB_PATH", store_dbs / f"store_{store}.db")     # a fresh copy (see conftest.py)
     return store
 
 def test_create_cart_returns_cart_id(store_copy):

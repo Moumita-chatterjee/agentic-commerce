@@ -165,13 +165,13 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [X] Create Stripe account in test mode
 - [X] Implement real `checkout` in stores using Stripe test API
 - [X] Use idempotency keys on every charge
-- [ ] Test: successful payment, declined test card, retry without double charge, price change after approval
+- [X] Test: successful payment, declined test card, retry without double charge, price change after approval
 
 ### Deliverables
 - `orchestrator/approval.py`, updated store `checkout` tools, `tests/test_checkout.py`
 
 ### Done when
-- [ ] Approved carts are charged once in Stripe test mode; changed or unapproved carts are blocked
+- [X] Approved carts are charged once in Stripe test mode; changed or unapproved carts are blocked
 
 ---
 
