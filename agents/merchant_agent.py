@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import sys
+from contextlib import asynccontextmanager
 from decimal import Decimal
 
 from mcp import ClientSession, StdioServerParameters
@@ -35,13 +36,19 @@ class MerchantAgent:
         self.store = store
         self.timeout = timeout
 
-    async def get_product(self, product_id):
-        """Fetch one product's details from this agent's store."""
-        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server",self.store])
+    @asynccontextmanager
+    async def open_session(self):
+        """An initialized MCP session with this agent's store server; closed when the block ends."""
+        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
-                return await call_tool(session, "get_product_details", {"product_id": product_id})
+                yield session
+
+    async def get_product(self, product_id):
+        """Fetch one product's details from this agent's store."""
+        async with self.open_session() as session:
+            return await call_tool(session, "get_product_details", {"product_id": product_id})
 
     async def get_offers(self, item):                     
         """Return offers for one Item, or an empty list if the store fails."""
@@ -53,19 +60,15 @@ class MerchantAgent:
             return []
     
     async def _fetch_offers(self, item):
-        
         """Return offers from this store for one shopping Item."""
-        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
-        async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                products = await call_tool(session, "search_products", {"query": item.query})
-                offers = []                                   # ← NEW: empty list before the loop
-                for product in products:
-                    if not matches_attributes(product["attributes"], item.attributes):
-                        continue
-                    offers.append(await self._quote(session, product, item.quantity))
-                return offers
+        async with self.open_session() as session:
+            products = await call_tool(session, "search_products", {"query": item.query})
+            offers = []
+            for product in products:
+                if not matches_attributes(product["attributes"], item.attributes):
+                    continue
+                offers.append(await self._quote(session, product, item.quantity))
+            return offers
 
     async def requote(self, offer):
         """A fresh Offer for the same product and quantity, or None if the store can't quote it."""
@@ -78,14 +81,11 @@ class MerchantAgent:
 
     async def _requote(self, offer):
         """Look the product up again and quote it for the same quantity."""
-        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
-        async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                product = await call_tool(session, "get_product_details", {"product_id": offer.product_id})
-                if "error" in product:
-                    return None                        # product gone: fail closed
-                return await self._quote(session, product, offer.quantity)
+        async with self.open_session() as session:
+            product = await call_tool(session, "get_product_details", {"product_id": offer.product_id})
+            if "error" in product:
+                return None                        # product gone: fail closed
+            return await self._quote(session, product, offer.quantity)
 
     async def authorize(self, offer, approval_token, payment_method="pm_card_visa"):
         """Reserve payment for one offer at this store: the checkout reply (an order), or {"error": ...}."""
@@ -98,20 +98,17 @@ class MerchantAgent:
 
     async def _authorize(self, offer, approval_token, payment_method):
         """Create a one-offer cart at the store and authorize exactly the approved total."""
-        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
-        async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                line = {"product_id": offer.product_id, "quantity": offer.quantity}
-                cart = await call_tool(session, "create_cart", {"items": [line]})
-                if "error" in cart:
-                    return cart
-                return await call_tool(session, "checkout", {
-                    "cart_id": cart["cart_id"],
-                    "approval_token": approval_token,
-                    "expected_total": str(offer.landed_cost),
-                    "payment_method": payment_method,
-                })
+        async with self.open_session() as session:
+            line = {"product_id": offer.product_id, "quantity": offer.quantity}
+            cart = await call_tool(session, "create_cart", {"items": [line]})
+            if "error" in cart:
+                return cart
+            return await call_tool(session, "checkout", {
+                "cart_id": cart["cart_id"],
+                "approval_token": approval_token,
+                "expected_total": str(offer.landed_cost),
+                "payment_method": payment_method,
+            })
 
     async def _quote(self, session, product, quantity):
         """Ask the store for stock and shipping, and build one Offer for this product."""
