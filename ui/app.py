@@ -1,6 +1,33 @@
 """Web UI (M7): the full shopping flow in the browser.  Run from the project root:  streamlit run ui/app.py"""
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))     # project root: Streamlit only adds ui/
+
 import streamlit as st
+
+from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
+
+
+def bullet_list(lines):
+    return "\n".join(f"- {line}" for line in lines)
+
+
+def reply_to(text):
+    """The assistant's answer to one request (step 2: only what the parser understood)."""
+    try:
+        intent = parse_intent(text)
+    except NeedsClarification as error:
+        return "I need a bit more information:\n" + bullet_list(error.questions)
+    except IntentRejected as error:
+        return "I can't do that:\n" + bullet_list(error.problems)
+    except IntentParseError:
+        return "Sorry, I couldn't understand that. Please rephrase your request."
+    items = ", ".join(f"{item.quantity} x {item.query}" for item in intent.items)
+    budget = f" Budget {intent.budget.amount} EUR {intent.budget.scope.replace('_', ' ')}." if intent.budget else ""
+    return f"Understood: {items}.{budget}"
+
 
 st.set_page_config(page_title="Agentic Commerce", page_icon="🛒")
 st.title("🛒 Agentic Commerce")
@@ -16,5 +43,7 @@ for role, text in st.session_state.messages:         # redraw the whole chat on 
 request = st.chat_input("e.g. two white mice and a keyboard under 120 euros total")
 if request:
     st.session_state.messages.append(("user", request))
-    st.session_state.messages.append(("assistant", f"You asked for: {request}"))
+    with st.spinner("Understanding your request..."):
+        answer = reply_to(request)
+    st.session_state.messages.append(("assistant", answer))
     st.rerun()
