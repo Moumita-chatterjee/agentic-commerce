@@ -19,11 +19,13 @@ class FakeAgent:
         self.store = store
         self.replies = replies or {}
         self.tokens = []
+        self.cards = []
         self.captured = []
         self.cancelled = []
 
-    async def authorize(self, offer, approval_token):
+    async def authorize(self, offer, approval_token, payment_method):
         self.tokens.append(approval_token)
+        self.cards.append(payment_method)
         return self.replies[offer.product_id]
 
     async def capture(self, order_id):
@@ -102,3 +104,14 @@ async def test_nothing_reserved_calls_no_store():
 
     assert await capture_all([], agents) == []
     assert agents[0].captured == [] and agents[1].captured == []
+
+
+@pytest.mark.anyio
+async def test_payment_methods_choose_the_card_per_store():
+    agents = [FakeAgent("a", {"A-101": {"order_id": "o-1"}}),
+              FakeAgent("c", {"C-201": {"order_id": "o-2"}})]
+
+    await authorize_all(CART, approve(CART), agents, {"c": "pm_card_chargeDeclined"})
+
+    assert agents[0].cards == ["pm_card_visa"]               # not listed: the default card
+    assert agents[1].cards == ["pm_card_chargeDeclined"]

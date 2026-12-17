@@ -6,12 +6,20 @@ from common.schemas import Cart, Offer
 from orchestrator.approval import Approval
 
 
-async def authorize_all(cart: Cart, approval: Approval, agents) -> tuple[list[tuple[Offer, str]], list[tuple[Offer, str]]]:
-    """Reserve payment for every offer in parallel: (reserved as (offer, order_id), failed as (offer, reason))."""
+DEFAULT_CARD = "pm_card_visa"            # Stripe test card that always succeeds
+
+
+async def authorize_all(cart: Cart, approval: Approval, agents,
+                        payment_methods: dict[str, str] | None = None) -> tuple[list[tuple[Offer, str]], list[tuple[Offer, str]]]:
+    """Reserve payment for every offer in parallel: (reserved as (offer, order_id), failed as (offer, reason)).
+    payment_methods maps a store to a Stripe test card; any other store uses DEFAULT_CARD."""
+    payment_methods = payment_methods or {}
     by_store = {agent.store: agent for agent in agents}
-    replies = await asyncio.gather(
-        *(by_store[offer.store].authorize(offer, approval.content_hash) for offer in cart.offers)
-    )
+    replies = await asyncio.gather(*(
+        by_store[offer.store].authorize(offer, approval.content_hash,
+                                        payment_methods.get(offer.store, DEFAULT_CARD))
+        for offer in cart.offers
+    ))
     reserved, failed = [], []
     for offer, reply in zip(cart.offers, replies):
         if "error" in reply:

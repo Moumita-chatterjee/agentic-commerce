@@ -1,7 +1,9 @@
 """Command-line demo: type a shopping request, see ranked, constraint-checked offers (M4)."""
 
 import asyncio
+import os
 import textwrap
+from decimal import Decimal
 
 from agents.merchant_agent import create_agents
 from orchestrator.approval import approve, recheck_cart
@@ -9,8 +11,21 @@ from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
 from orchestrator.orchestrator import build_cart, explain_no_offers, find_offers
+from orchestrator.payment import authorize_all, cancel_all, capture_all
 
 TOP_N = 3                 # how many offers to show per item
+DECLINED_CARD = "pm_card_chargeDeclined"   # Stripe test card that is always declined
+
+
+def demo_payment_methods():
+    """DEMO_DECLINE_STORE=c makes store C use Stripe's always-declined test card (to demo a partial failure)."""
+    store = os.getenv("DEMO_DECLINE_STORE", "").strip().lower()
+    return {store: DECLINED_CARD} if store else {}
+
+
+def ask_yes(question):
+    """Only an explicit 'y' or 'yes' counts; Enter or anything else is no."""
+    return input(question).strip().lower() in ("y", "yes")
 
 
 def offer_label(offer):
@@ -45,11 +60,37 @@ def ask_approval(cart, budget):
     if not cart_within_budget(cart.offers, budget):
         print("\nThis cart is over your budget, so it can't be approved.")
         return None
-    answer = input(f"\nApprove this cart for {cart.total} EUR? [y/N] ").strip().lower()
-    if answer not in ("y", "yes"):
+    if not ask_yes(f"\nApprove this cart for {cart.total} EUR? [y/N] "):
         print("Not approved. Nothing was bought.")
         return None
     return approve(cart)
+
+
+def pay(cart, approval, agents):
+    """Reserve, then capture, every offer (D15); on partial failure the user decides."""
+    print("Reserving payment...")
+    reserved, failed = asyncio.run(authorize_all(cart, approval, agents, demo_payment_methods()))
+    for offer, _ in reserved:
+        print(f"  ✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR reserved")
+    for offer, reason in failed:
+        print(f"  ✗ {offer_label(offer)} [store {offer.store.upper()}]  {reason}")
+
+    if not reserved:                                                     # everything failed
+        print("Payment failed. Nothing was charged.")
+        return
+    if failed:                                                           # some failed: the user decides
+        rest = sum((offer.landed_cost for offer, _ in reserved), Decimal("0"))
+        if not ask_yes(f"\nBuy the rest anyway for {rest} EUR? [y/N] "):
+            asyncio.run(cancel_all(reserved, agents))
+            print("Cancelled. Nothing was charged.")
+            return
+
+    results = asyncio.run(capture_all(reserved, agents))                 # all reserved, or the user said yes
+    for offer, reply in results:
+        if "error" in reply:
+            print(f"  ✗ {offer_label(offer)}: {reply['error']} (not charged)")
+        else:
+            print(f"  ✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR paid")
 
 
 def handle(text):
@@ -90,7 +131,11 @@ def handle(text):
     problems = asyncio.run(recheck_cart(cart, approval, agents))
     for problem in problems:
         print(f"✗ {problem}")
-    print("Payment blocked: please search again." if problems else "✓ Nothing changed. Ready to pay.")
+    if problems:
+        print("Payment blocked: please search again.")
+        return
+    print("✓ Nothing changed.")
+    pay(cart, approval, agents)
 
 
 def main():

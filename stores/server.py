@@ -4,6 +4,7 @@ Run from the project root:  python -m stores.server a
 """
 
 import json
+import logging
 import os
 import sqlite3
 import sys
@@ -27,6 +28,7 @@ DB_PATH = DB_DIR / f"store_{STORE_KEY}.db"
 mcp = MCPServer(f"store_{STORE_KEY}")
 
 load_dotenv(STORES_DIR.parent / ".env")      # the server is its own process: load the keys ourselves
+logging.getLogger("stripe").setLevel(logging.WARNING)      # keep Stripe's per-request logs out of the CLI
 
 def connect() -> sqlite3.Connection:
     """Open the store database; rows behave like dicts (row["name"])"""

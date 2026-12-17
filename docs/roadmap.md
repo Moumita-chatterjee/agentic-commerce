@@ -10,3 +10,4 @@ core is ahead of schedule, one at a time, each fully working before the next.
 | 3 | 4th store backed by a real public product API | After M4 | Idea |
 | 4 | Split carts across stores | After M8 | Idea |
 | 5 | User preference memory | After M8 | Idea |
+| 6 | Real card form with Stripe Elements instead of the test-card choice (D16, option B) | After M7 | Planned |
