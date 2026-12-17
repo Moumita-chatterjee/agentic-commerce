@@ -114,6 +114,24 @@ class MerchantAgent:
                 "payment_method": payment_method,
             })
 
+    async def capture(self, order_id):
+        """Take the reserved money for an order: the store's reply, or {"error": ...}."""
+        return await self._order_call("capture_payment", order_id)
+
+    async def cancel(self, order_id):
+        """Release the reserved money for an order: the store's reply, or {"error": ...}."""
+        return await self._order_call("cancel_payment", order_id)
+
+    async def _order_call(self, tool, order_id):
+        """Call one order tool (capture or cancel) with a timeout; never raise."""
+        try:
+            async with asyncio.timeout(self.timeout):
+                async with self.open_session() as session:
+                    return await call_tool(session, tool, {"order_id": order_id})
+        except Exception as error:
+            logger.exception("store %s failed to %s order %s", self.store, tool, order_id)
+            return {"error": f"Store {self.store.upper()} did not answer ({type(error).__name__})"}
+
     async def _quote(self, session, product, quantity):
         """Ask the store for stock and shipping, and build one Offer for this product."""
         line = {"product_id": product["product_id"], "quantity": quantity}

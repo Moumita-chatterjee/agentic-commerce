@@ -128,3 +128,25 @@ async def test_authorize_declined_card_gives_error(store_dbs):
     reply = await MerchantAgent("b", db_dir=store_dbs).authorize(offer, "test-token", "pm_card_chargeDeclined")
 
     assert "declined" in reply["error"]
+
+
+@pytest.mark.stripe
+@pytest.mark.anyio
+async def test_capture_after_authorize_pays(store_dbs):
+    agent = MerchantAgent("b", db_dir=store_dbs)
+    order = await agent.authorize(await black_mouse_offer_b(), "test-token")
+
+    reply = await agent.capture(order["order_id"])
+
+    assert reply["status"] == "paid"
+
+
+@pytest.mark.stripe
+@pytest.mark.anyio
+async def test_cancel_after_authorize_releases(store_dbs):
+    agent = MerchantAgent("b", db_dir=store_dbs)
+    order = await agent.authorize(await black_mouse_offer_b(), "test-token")
+
+    reply = await agent.cancel(order["order_id"])
+
+    assert reply["status"] == "cancelled"
