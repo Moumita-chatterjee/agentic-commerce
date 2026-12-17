@@ -138,3 +138,15 @@ def test_checkout_requires_token(store_copy):
     cart = server.create_cart(items)
     result = server.checkout(cart["cart_id"], "")                                     # checkout with an EMPTY token
     assert "error" in result
+
+
+def test_stripe_key_accepts_test_key(monkeypatch):
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_abc")
+    assert server.stripe_key() == "sk_test_abc"
+
+
+@pytest.mark.parametrize("key", ["", "sk_live_abc", "rk_test_abc"])
+def test_stripe_key_refuses_anything_else(monkeypatch, key):
+    monkeypatch.setenv("STRIPE_SECRET_KEY", key)
+    with pytest.raises(RuntimeError):
+        server.stripe_key()

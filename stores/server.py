@@ -4,6 +4,7 @@ Run from the project root:  python -m stores.server a
 """
 
 import json
+import os
 import sqlite3
 import sys
 from decimal import Decimal
@@ -11,6 +12,7 @@ from pathlib import Path
 from datetime import date,datetime, timedelta, timezone
 from uuid import uuid4
 
+from dotenv import load_dotenv
 from mcp.server.mcpserver import MCPServer
 
 from stores.catalog_data import STORES
@@ -22,11 +24,20 @@ DB_PATH = STORES_DIR / f"store_{STORE_KEY}.db"
 
 mcp = MCPServer(f"store_{STORE_KEY}")
 
+load_dotenv(STORES_DIR.parent / ".env")      # the server is its own process: load the keys ourselves
+
 def connect() -> sqlite3.Connection:
     """Open the store database; rows behave like dicts (row["name"])"""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+def stripe_key() -> str:
+    """The Stripe secret key, only if it is a test key; refuse anything that could move real money."""
+    key = os.getenv("STRIPE_SECRET_KEY", "")
+    if not key.startswith("sk_test_"):
+        raise RuntimeError("STRIPE_SECRET_KEY must be a Stripe test key (sk_test_...)")
+    return key
 
 def cents_to_price(cents: int) -> str:
     """Convert integer cents to a euro string with 2 decimals, e.g. 600 -> '6.00'."""
