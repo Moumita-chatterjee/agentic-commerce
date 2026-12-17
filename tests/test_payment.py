@@ -4,7 +4,7 @@ import pytest
 
 from common.schemas import Cart, Offer
 from orchestrator.approval import approve
-from orchestrator.payment import authorize_all
+from orchestrator.payment import authorize_all, cancel_all, capture_all
 
 
 def make_offer(store, product_id, unit_price="10.00"):
@@ -15,14 +15,24 @@ def make_offer(store, product_id, unit_price="10.00"):
 class FakeAgent:
     """Stands in for a MerchantAgent: authorize returns a fixed reply per product and records the token."""
 
-    def __init__(self, store, replies):
+    def __init__(self, store, replies=None):
         self.store = store
-        self.replies = replies
+        self.replies = replies or {}
         self.tokens = []
+        self.captured = []
+        self.cancelled = []
 
     async def authorize(self, offer, approval_token):
         self.tokens.append(approval_token)
         return self.replies[offer.product_id]
+
+    async def capture(self, order_id):
+        self.captured.append(order_id)
+        return {"order_id": order_id, "status": "paid"}
+
+    async def cancel(self, order_id):
+        self.cancelled.append(order_id)
+        return {"order_id": order_id, "status": "cancelled"}
 
 
 MOUSE = make_offer("a", "A-101")
@@ -62,3 +72,33 @@ async def test_all_failed():
 
     assert reserved == []
     assert [offer for offer, reason in failed] == [MOUSE, KEYBOARD]
+
+
+@pytest.mark.anyio
+async def test_capture_all_captures_each_order_at_its_store():
+    agents = [FakeAgent("a"), FakeAgent("c")]
+
+    results = await capture_all([(MOUSE, "o-1"), (KEYBOARD, "o-2")], agents)
+
+    assert agents[0].captured == ["o-1"] and agents[1].captured == ["o-2"]
+    assert [(offer, reply["status"]) for offer, reply in results] == [(MOUSE, "paid"), (KEYBOARD, "paid")]
+    assert agents[0].cancelled == [] and agents[1].cancelled == []
+
+
+@pytest.mark.anyio
+async def test_cancel_all_releases_each_order():
+    agents = [FakeAgent("a"), FakeAgent("c")]
+
+    results = await cancel_all([(MOUSE, "o-1")], agents)
+
+    assert agents[0].cancelled == ["o-1"]
+    assert agents[1].cancelled == []                         # nothing reserved at store C
+    assert [reply["status"] for _, reply in results] == ["cancelled"]
+
+
+@pytest.mark.anyio
+async def test_nothing_reserved_calls_no_store():
+    agents = [FakeAgent("a"), FakeAgent("c")]
+
+    assert await capture_all([], agents) == []
+    assert agents[0].captured == [] and agents[1].captured == []
