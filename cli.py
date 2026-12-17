@@ -6,6 +6,7 @@ import textwrap
 from decimal import Decimal
 
 from agents.merchant_agent import create_agents
+from common.labels import offer_label
 from orchestrator.approval import approve, recheck_cart
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
@@ -26,12 +27,6 @@ def demo_payment_methods():
 def ask_yes(question):
     """Only an explicit 'y' or 'yes' counts; Enter or anything else is no."""
     return input(question).strip().lower() in ("y", "yes")
-
-
-def offer_label(offer):
-    """Product name with its attributes, e.g. 'Wireless Mouse M185 (color: white)'."""
-    details = ", ".join(f"{key}: {value}" for key, value in offer.attributes.items())
-    return f"{offer.name} ({details})" if details else offer.name
 
 
 def show_offer(offer, rank=None):
