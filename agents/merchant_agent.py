@@ -4,6 +4,7 @@ import logging
 import sys
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
@@ -12,6 +13,7 @@ from common.schemas import Offer
 from stores.catalog_data import STORES
 
 logger = logging.getLogger(__name__)
+PROJECT_ROOT = Path(__file__).resolve().parent.parent   # stores.server is found from here, whatever folder we start in
 
 async def call_tool(session, name, arguments):
     """Call one MCP tool and return its reply as a dictionary (or a list)."""
@@ -43,7 +45,8 @@ class MerchantAgent:
         env = None                            # None = MCP's default, safe environment
         if self.db_dir is not None:
             env = {**get_default_environment(), "STORE_DB_DIR": str(self.db_dir)}
-        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store], env=env)
+        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store],
+                                      env=env, cwd=PROJECT_ROOT)
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
