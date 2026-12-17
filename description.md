@@ -160,7 +160,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 ### Subtasks
 - [ ] Build cart summary: items, stores, price breakdown, delivery dates, total
 - [X] Generate `cart_id` and `content_hash` (hash of the cart contents)
-- [ ] Require explicit user approval of that exact `cart_id`
+- [X] Require explicit user approval of that exact `cart_id`
 - [X] Before payment, re-check price and stock; abort and show changes if anything differs
 - [ ] Create Stripe account in test mode
 - [ ] Implement real `checkout` in stores using Stripe test API

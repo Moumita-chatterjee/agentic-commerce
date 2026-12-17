@@ -4,6 +4,7 @@ import asyncio
 import textwrap
 
 from agents.merchant_agent import create_agents
+from orchestrator.approval import approve, recheck_cart
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
@@ -38,6 +39,18 @@ def show_cart(cart, budget):
         print(f"  ✗ over your {budget.amount} EUR total budget by {cart.total - budget.amount} EUR")
 
 
+def ask_approval(cart, budget):
+    """Ask the user; only an explicit yes approves. Returns an Approval or None."""
+    if not cart_within_budget(cart.offers, budget):
+        print("\nThis cart is over your budget, so it can't be approved.")
+        return None
+    answer = input(f"\nApprove this cart for {cart.total} EUR? [y/N] ").strip().lower()
+    if answer not in ("y", "yes"):
+        print("Not approved. Nothing was bought.")
+        return None
+    return approve(cart)
+
+
 def handle(text):
     """Turn one request into printed recommendations."""
     try:
@@ -53,7 +66,8 @@ def handle(text):
     except IntentParseError:
         print("Sorry, I couldn't understand that. Please rephrase your request.")
         return
-    results = asyncio.run(find_offers(intent, create_agents()))
+    agents = create_agents()
+    results = asyncio.run(find_offers(intent, agents))
     for result in results:
         print(f"\n{result.item.quantity} x {result.item.query}")
         if not result.valid:
@@ -65,8 +79,17 @@ def handle(text):
         if explanation:
             print(textwrap.fill(explanation, width=90, initial_indent="  → ", subsequent_indent="    "))
     cart = build_cart(results)
-    if cart:
-        show_cart(cart, intent.budget)
+    if not cart:
+        return
+    show_cart(cart, intent.budget)
+    approval = ask_approval(cart, intent.budget)
+    if approval is None:
+        return
+    print("Re-checking with the stores...")
+    problems = asyncio.run(recheck_cart(cart, approval, agents))
+    for problem in problems:
+        print(f"✗ {problem}")
+    print("Payment blocked: please search again." if problems else "✓ Nothing changed. Ready to pay.")
 
 
 def main():
