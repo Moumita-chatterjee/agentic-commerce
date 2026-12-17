@@ -1,23 +1,11 @@
-import shutil
 import sqlite3
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
 
 from agents.merchant_agent import MerchantAgent, matches_attributes
 from common.schemas import Item, Offer, ShoppingIntent
 from stores.catalog_data import STORES
-
-STORES_DIR = Path(__file__).parent.parent / "stores"
-
-
-@pytest.fixture
-def store_dbs(tmp_path):
-    """Temporary copies of the three store databases: agent tests write here, never to the real ones."""
-    for store in STORES:
-        shutil.copy(STORES_DIR / f"store_{store}.db", tmp_path / f"store_{store}.db")
-    return tmp_path
 
 
 @pytest.mark.parametrize("product_attributes, wanted, expected", [
