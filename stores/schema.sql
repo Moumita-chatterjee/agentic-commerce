@@ -31,8 +31,10 @@ CREATE TABLE carts(
 
 CREATE TABLE orders(
     order_id TEXT PRIMARY KEY,
-    cart_id TEXT NOT NULL REFERENCES carts(cart_id),
+    cart_id TEXT NOT NULL UNIQUE REFERENCES carts(cart_id),
     total_cents INTEGER NOT NULL CHECK (total_cents > 0),
-    status TEXT NOT NULL CHECK (status IN ('paid', 'failed')),
+    status TEXT NOT NULL CHECK (status IN ('authorized', 'paid', 'cancelled')),
+    payment_intent_id TEXT NOT NULL,
+    approval_token TEXT NOT NULL,
     created_at TEXT NOT NULL
 );

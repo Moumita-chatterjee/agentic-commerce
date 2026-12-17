@@ -286,8 +286,9 @@ def checkout(cart_id: str, approval_token: str) -> dict:
         order_id = uuid4().hex
         created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         conn.execute(
-            "INSERT INTO orders VALUES (?, ?, ?, ?, ?)",
-            (order_id, cart_id, total_cents, "paid", created_at),
+            "INSERT INTO orders (order_id, cart_id, total_cents, status, payment_intent_id, approval_token, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (order_id, cart_id, total_cents, "paid", "stub", approval_token, created_at),   # "stub": no Stripe yet
         )
 
     return {
