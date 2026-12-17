@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp.client.stdio import get_default_environment, stdio_client
 
 from common.schemas import Offer
 from stores.catalog_data import STORES
@@ -32,14 +32,18 @@ def matches_attributes(product_attributes, wanted):
 class MerchantAgent:
     """Talks to one store's MCP server and turns its data into offers."""
 
-    def __init__(self, store, timeout =10):
+    def __init__(self, store, timeout=10, db_dir=None):
         self.store = store
         self.timeout = timeout
+        self.db_dir = db_dir                  # None = the real store databases
 
     @asynccontextmanager
     async def open_session(self):
         """An initialized MCP session with this agent's store server; closed when the block ends."""
-        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
+        env = None                            # None = MCP's default, safe environment
+        if self.db_dir is not None:
+            env = {**get_default_environment(), "STORE_DB_DIR": str(self.db_dir)}
+        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store], env=env)
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()

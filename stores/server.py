@@ -21,7 +21,8 @@ from stores.seed import to_cents
 
 STORES_DIR = Path(__file__).parent
 STORE_KEY = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in STORES else "a"
-DB_PATH = STORES_DIR / f"store_{STORE_KEY}.db"
+DB_DIR = Path(os.getenv("STORE_DB_DIR", STORES_DIR))      # tests point this at a temporary copy
+DB_PATH = DB_DIR / f"store_{STORE_KEY}.db"
 
 mcp = MCPServer(f"store_{STORE_KEY}")
 

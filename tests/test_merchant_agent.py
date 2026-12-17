@@ -1,9 +1,24 @@
-import pytest
+import shutil
+import sqlite3
 from decimal import Decimal
+from pathlib import Path
+
+import pytest
 
 from agents.merchant_agent import MerchantAgent, matches_attributes
 from common.schemas import Item, Offer, ShoppingIntent
 from stores.catalog_data import STORES
+
+STORES_DIR = Path(__file__).parent.parent / "stores"
+
+
+@pytest.fixture
+def store_dbs(tmp_path):
+    """Temporary copies of the three store databases: agent tests write here, never to the real ones."""
+    for store in STORES:
+        shutil.copy(STORES_DIR / f"store_{store}.db", tmp_path / f"store_{store}.db")
+    return tmp_path
+
 
 @pytest.mark.parametrize("product_attributes, wanted, expected", [
     ({"color": "black"}, {"color": "black"}, True),     # same colour
@@ -94,20 +109,22 @@ async def black_mouse_offer_b():
 
 @pytest.mark.stripe
 @pytest.mark.anyio
-async def test_authorize_reserves_the_approved_total():
+async def test_authorize_reserves_the_approved_total(store_dbs):
     offer = await black_mouse_offer_b()
 
-    reply = await MerchantAgent("b").authorize(offer, "test-token")
+    reply = await MerchantAgent("b", db_dir=store_dbs).authorize(offer, "test-token")
 
     assert reply["status"] == "authorized"
     assert reply["total"] == str(offer.landed_cost)
+    with sqlite3.connect(store_dbs / "store_b.db") as conn:
+        assert conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 1    # written to the copy
 
 
 @pytest.mark.stripe
 @pytest.mark.anyio
-async def test_authorize_declined_card_gives_error():
+async def test_authorize_declined_card_gives_error(store_dbs):
     offer = await black_mouse_offer_b()
 
-    reply = await MerchantAgent("b").authorize(offer, "test-token", "pm_card_chargeDeclined")
+    reply = await MerchantAgent("b", db_dir=store_dbs).authorize(offer, "test-token", "pm_card_chargeDeclined")
 
     assert "declined" in reply["error"]
