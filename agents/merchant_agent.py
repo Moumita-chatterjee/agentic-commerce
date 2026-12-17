@@ -64,30 +64,26 @@ class MerchantAgent:
                 for product in products:
                     if not matches_attributes(product["attributes"], item.attributes):
                         continue
-                    # 1. stock
-                    stock = await call_tool(session, "check_inventory", {"product_id": product["product_id"], "quantity": item.quantity})
-                    product["in_stock"] = stock["available"]
-
-                     # 2. shipping
-                    order_line = {"product_id": product["product_id"], "quantity": item.quantity}
-                    quote = await call_tool(session, "get_shipping_quote", {"items": [order_line]})
-                    product["shipping"] = quote["shipping"]
-                    product["delivery_date"] = quote["delivery_date"]
-
-                    # 3. build the offer
-                    offers.append(Offer(                      # ← NEW: at the end of the loop body
-                        store=self.store,
-                        product_id=product["product_id"],
-                        name=product["name"],
-                        attributes=product["attributes"],
-                        unit_price=product["price"],
-                        quantity=item.quantity,
-                        shipping=product["shipping"],
-                        tax=Decimal("0"),                                  # tax, see D10
-                        delivery_date=product["delivery_date"],
-                        in_stock=product["in_stock"],
-                    ))
+                    offers.append(await self._quote(session, product, item.quantity))
                 return offers
+
+    async def _quote(self, session, product, quantity):
+        """Ask the store for stock and shipping, and build one Offer for this product."""
+        line = {"product_id": product["product_id"], "quantity": quantity}
+        stock = await call_tool(session, "check_inventory", line)
+        quote = await call_tool(session, "get_shipping_quote", {"items": [line]})
+        return Offer(
+            store=self.store,
+            product_id=product["product_id"],
+            name=product["name"],
+            attributes=product["attributes"],
+            unit_price=product["price"],
+            quantity=quantity,
+            shipping=quote["shipping"],
+            tax=Decimal("0"),                          # tax, see D10
+            delivery_date=quote["delivery_date"],
+            in_stock=stock["available"],
+        )
 
 def create_agents():
     """One MerchantAgent per store in STORES."""
