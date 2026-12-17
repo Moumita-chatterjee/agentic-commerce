@@ -87,6 +87,32 @@ class MerchantAgent:
                     return None                        # product gone: fail closed
                 return await self._quote(session, product, offer.quantity)
 
+    async def authorize(self, offer, approval_token, payment_method="pm_card_visa"):
+        """Reserve payment for one offer at this store: the checkout reply (an order), or {"error": ...}."""
+        try:
+            async with asyncio.timeout(self.timeout):
+                return await self._authorize(offer, approval_token, payment_method)
+        except Exception as error:
+            logger.exception("store %s failed to authorize %s", self.store, offer.product_id)
+            return {"error": f"Store {self.store.upper()} did not answer ({type(error).__name__})"}
+
+    async def _authorize(self, offer, approval_token, payment_method):
+        """Create a one-offer cart at the store and authorize exactly the approved total."""
+        params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store])
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                line = {"product_id": offer.product_id, "quantity": offer.quantity}
+                cart = await call_tool(session, "create_cart", {"items": [line]})
+                if "error" in cart:
+                    return cart
+                return await call_tool(session, "checkout", {
+                    "cart_id": cart["cart_id"],
+                    "approval_token": approval_token,
+                    "expected_total": str(offer.landed_cost),
+                    "payment_method": payment_method,
+                })
+
     async def _quote(self, session, product, quantity):
         """Ask the store for stock and shipping, and build one Offer for this product."""
         line = {"product_id": product["product_id"], "quantity": quantity}

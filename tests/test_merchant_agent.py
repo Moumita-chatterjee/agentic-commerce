@@ -83,3 +83,31 @@ async def test_requote_returns_none_on_timeout():
     [offer] = [o for o in await MerchantAgent("b").get_offers(item) if o.product_id == "B-101"]
 
     assert await MerchantAgent("b", timeout=0.01).requote(offer) is None
+
+
+async def black_mouse_offer_b():
+    """Store B's black mouse B-101, as the agent offers it."""
+    item = Item(query="mouse", attributes={"color": "black"})
+    [offer] = [o for o in await MerchantAgent("b").get_offers(item) if o.product_id == "B-101"]
+    return offer
+
+
+@pytest.mark.stripe
+@pytest.mark.anyio
+async def test_authorize_reserves_the_approved_total():
+    offer = await black_mouse_offer_b()
+
+    reply = await MerchantAgent("b").authorize(offer, "test-token")
+
+    assert reply["status"] == "authorized"
+    assert reply["total"] == str(offer.landed_cost)
+
+
+@pytest.mark.stripe
+@pytest.mark.anyio
+async def test_authorize_declined_card_gives_error():
+    offer = await black_mouse_offer_b()
+
+    reply = await MerchantAgent("b").authorize(offer, "test-token", "pm_card_chargeDeclined")
+
+    assert "declined" in reply["error"]
