@@ -12,6 +12,7 @@ from pathlib import Path
 from datetime import date,datetime, timedelta, timezone
 from uuid import uuid4
 
+import stripe
 from dotenv import load_dotenv
 from mcp.server.mcpserver import MCPServer
 
@@ -255,53 +256,65 @@ def create_cart(items: list[dict]) -> dict:
     }
 
 @mcp.tool()
-def checkout(cart_id: str, approval_token: str) -> dict:
-    """Pay for a cart (STUB: no real payment yet, see M5)
-    Requires an approval token; a cart can only be checked out once."""
-
+def checkout(cart_id: str, approval_token: str, expected_total: str,
+             payment_method: str = "pm_card_visa") -> dict:
+    """Authorize payment for a cart with Stripe test mode: the money is reserved, not yet taken.
+    Needs the approval token and the total the user approved; a cart can only be checked out once."""
     cart_id = cart_id.strip()
     if not approval_token.strip():
         return {"error": "Checkout requires an approval token"}
 
+    # PART A: read the cart and check it (no payment yet)
     with connect() as conn:
         cart = conn.execute(
-            "SELECT items FROM carts WHERE cart_id = ?", (cart_id,)
+            "SELECT items, shipping_cents FROM carts WHERE cart_id = ?", (cart_id,)
         ).fetchone()
-
         if cart is None:
             return {"error": f"Cart {cart_id} not found"}
-
         existing = conn.execute(
             "SELECT order_id FROM orders WHERE cart_id = ?", (cart_id,)
         ).fetchone()
-
         if existing is not None:
-            return {"error":f"Cart {cart_id} was already checked out as order {existing['order_id']}"}
+            return {"error": f"Cart {cart_id} was already checked out as order {existing['order_id']}"}
 
-        lines = json.loads(cart["items"])
-        total_cents = 0
-        for line in lines:
-            total_cents += line["unit_price_cents"] * line["quantity"]
+    lines = json.loads(cart["items"])
+    total_cents = sum(line["unit_price_cents"] * line["quantity"] for line in lines) + cart["shipping_cents"]
+    if total_cents != to_cents(Decimal(expected_total)):
+        return {"error": f"Cart total {cents_to_price(total_cents)} EUR differs from the approved {expected_total} EUR"}
 
-        order_id = uuid4().hex
-        created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    # PART B: reserve the money with Stripe (capture comes later, D15)
+    try:
+        intent = stripe.PaymentIntent.create(
+            api_key=stripe_key(),
+            amount=total_cents,
+            currency="eur",
+            payment_method=payment_method,
+            automatic_payment_methods={"enabled": True, "allow_redirects": "never"},   # no bank redirects in a CLI
+            capture_method="manual",
+            confirm=True,
+            idempotency_key=f"authorize-{cart_id}-{approval_token}",
+            metadata={"store": STORE_KEY, "cart_id": cart_id},
+        )
+    except stripe.CardError as error:
+        return {"error": f"Payment declined: {error.user_message}"}
+    except (stripe.StripeError, RuntimeError) as error:
+        return {"error": f"Payment failed: {error}"}
+    if intent.status != "requires_capture":
+        return {"error": f"Payment not authorized (status {intent.status})"}
+
+    # PART C: record the order as authorized
+    order_id = uuid4().hex
+    created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with connect() as conn:
         conn.execute(
             "INSERT INTO orders (order_id, cart_id, total_cents, status, payment_intent_id, approval_token, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (order_id, cart_id, total_cents, "paid", "stub", approval_token, created_at),   # "stub": no Stripe yet
+            (order_id, cart_id, total_cents, "authorized", intent.id, approval_token, created_at),
         )
 
-    return {
-        "order_id": order_id,
-        "cart_id": cart_id,
-        "status": "paid",
-        "total": cents_to_price(total_cents),
-        "currency": "EUR",
-        "note": "STUB: no real payment was made",
-    }
+    return {"order_id": order_id, "cart_id": cart_id, "status": "authorized",
+            "total": cents_to_price(total_cents), "currency": "EUR", "payment_intent_id": intent.id}
 
 
 if __name__ == "__main__":
     mcp.run()
-
-   

@@ -116,28 +116,41 @@ def test_create_cart_rejects_too_many(store_copy):
     assert "error" in result
 
 
-def test_checkout_succeeds(store_copy):
-    product_id = f"{store_copy.upper()}-101"
-    price = Decimal(server.get_product_details(product_id)["price"])
-    items = [{"product_id": product_id, "quantity": 2}]
+def test_checkout_authorizes_payment(store_copy):
+    items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
-    result = server.checkout(cart["cart_id"], "test-token")
-    assert result["status"] == "paid"
-    assert Decimal(result["total"]) == price * 2
+    result = server.checkout(cart["cart_id"], "test-token", cart["total"])
+    assert result["status"] == "authorized"
+    assert result["total"] == cart["total"]                         # shipping included
+    assert result["payment_intent_id"].startswith("pi_")
 
 def test_checkout_twice_is_blocked(store_copy):
     items = [{"product_id":  f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
-    first = server.checkout(cart["cart_id"], "test-token")
-    second = server.checkout(cart["cart_id"], "test-token")                                  # checkout the SAME cart again
-    assert first["status"] == "paid"
+    first = server.checkout(cart["cart_id"], "test-token", cart["total"])
+    second = server.checkout(cart["cart_id"], "test-token", cart["total"])                  # checkout the SAME cart again
+    assert first["status"] == "authorized"
     assert "error" in second
 
 def test_checkout_requires_token(store_copy):
     items = [{"product_id":  f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
-    result = server.checkout(cart["cart_id"], "")                                     # checkout with an EMPTY token
+    result = server.checkout(cart["cart_id"], "", cart["total"])                            # checkout with an EMPTY token
     assert "error" in result
+
+def test_checkout_refuses_a_different_total(store_copy):
+    items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 2}]
+    cart = server.create_cart(items)
+    result = server.checkout(cart["cart_id"], "test-token", "0.01")                         # not what the user approved
+    assert "differs from the approved" in result["error"]
+
+def test_checkout_declined_card_saves_no_order(store_copy):
+    items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 2}]
+    cart = server.create_cart(items)
+    result = server.checkout(cart["cart_id"], "test-token", cart["total"], "pm_card_chargeDeclined")
+    assert result["error"].startswith("Payment declined")
+    with server.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0
 
 
 def test_stripe_key_accepts_test_key(monkeypatch):
