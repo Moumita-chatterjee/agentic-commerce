@@ -14,19 +14,25 @@ def bullet_list(lines):
     return "\n".join(f"- {line}" for line in lines)
 
 
+def item_label(item):
+    """e.g. "2 x mouse (color: white)"."""
+    details = ", ".join(f"{key}: {value}" for key, value in item.attributes.items())
+    return f"{item.quantity} x {item.query}" + (f" ({details})" if details else "")
+
+
 def reply_to(text):
-    """The assistant's answer to one request (step 2: only what the parser understood)."""
+    """The assistant's answer to one request, and whether it was a question (so the next message adds to it)."""
     try:
         intent = parse_intent(text)
     except NeedsClarification as error:
-        return "I need a bit more information:\n" + bullet_list(error.questions)
+        return "I need a bit more information:\n" + bullet_list(error.questions), True
     except IntentRejected as error:
-        return "I can't do that:\n" + bullet_list(error.problems)
+        return "I can't do that:\n" + bullet_list(error.problems), False
     except IntentParseError:
-        return "Sorry, I couldn't understand that. Please rephrase your request."
-    items = ", ".join(f"{item.quantity} x {item.query}" for item in intent.items)
+        return "Sorry, I couldn't understand that. Please rephrase your request.", False
+    items = ", ".join(item_label(item) for item in intent.items)
     budget = f" Budget {intent.budget.amount} EUR {intent.budget.scope.replace('_', ' ')}." if intent.budget else ""
-    return f"Understood: {items}.{budget}"
+    return f"Understood: {items}.{budget}", False
 
 
 st.set_page_config(page_title="Agentic Commerce", page_icon="🛒")
@@ -35,6 +41,8 @@ st.caption("Tell me what you need. I compare three stores, you approve, then I p
 
 if "messages" not in st.session_state:
     st.session_state.messages = []                   # the chat so far, as (role, text)
+if "pending" not in st.session_state:
+    st.session_state.pending = None                  # a request still waiting for the user's answer
 
 for role, text in st.session_state.messages:         # redraw the whole chat on every rerun
     with st.chat_message(role):
@@ -43,7 +51,9 @@ for role, text in st.session_state.messages:         # redraw the whole chat on 
 request = st.chat_input("e.g. two white mice and a keyboard under 120 euros total")
 if request:
     st.session_state.messages.append(("user", request))
+    text = f"{st.session_state.pending}. {request}" if st.session_state.pending else request
     with st.spinner("Understanding your request..."):
-        answer = reply_to(request)
+        answer, asked = reply_to(text)
+    st.session_state.pending = text if asked else None
     st.session_state.messages.append(("assistant", answer))
     st.rerun()
