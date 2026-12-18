@@ -1,0 +1,17 @@
+{
+  "id": "stock-cheapest-gone",
+  "category": "out_of_stock",
+  "request": "a white wireless mouse",
+  "setup": [
+    {
+      "store": "a",
+      "product_id": "A-102",
+      "stock": 0
+    }
+  ],
+  "expect": {
+    "outcome": "cart",
+    "items": 1
+  },
+  "notes": "The cheapest store (A) is sold out; the next cheapest valid offer (C) must be chosen."
+}

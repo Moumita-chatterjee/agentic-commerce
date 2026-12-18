@@ -1,0 +1,11 @@
+{
+  "id": "single-fastest",
+  "category": "normal",
+  "request": "a kettle as fast as possible",
+  "expect": {
+    "outcome": "cart",
+    "items": 1,
+    "priority": "fastest"
+  },
+  "notes": "B delivers in 1 day, C in 3, A in 6: fastest is B although it is the most expensive."
+}

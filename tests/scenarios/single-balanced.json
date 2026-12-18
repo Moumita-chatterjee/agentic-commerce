@@ -1,0 +1,11 @@
+{
+  "id": "single-balanced",
+  "category": "normal",
+  "request": "good value noise cancelling headphones",
+  "expect": {
+    "outcome": "cart",
+    "items": 1,
+    "priority": "balanced"
+  },
+  "notes": "Priority balanced plus a feature (D21): only the H700 has noise_cancelling yes."
+}

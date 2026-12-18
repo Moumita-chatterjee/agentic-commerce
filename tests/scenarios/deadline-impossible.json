@@ -1,0 +1,10 @@
+{
+  "id": "deadline-impossible",
+  "category": "deadline",
+  "request": "a usb desk fan by tomorrow",
+  "expect": {
+    "outcome": "no_offer",
+    "reason": "arrives too late"
+  },
+  "notes": "Only A sells the fan and A takes 6 days."
+}

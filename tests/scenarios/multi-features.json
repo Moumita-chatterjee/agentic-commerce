@@ -1,0 +1,10 @@
+{
+  "id": "multi-features",
+  "category": "normal",
+  "request": "a 65W charger and a 2m usb-c cable",
+  "expect": {
+    "outcome": "cart",
+    "items": 2
+  },
+  "notes": "Two items, each with a feature; must not pick the 100W charger or a 1m/3m cable."
+}

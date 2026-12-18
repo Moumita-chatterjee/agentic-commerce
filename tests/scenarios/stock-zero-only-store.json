@@ -1,0 +1,10 @@
+{
+  "id": "stock-zero-only-store",
+  "category": "out_of_stock",
+  "request": "a smart wi-fi kettle",
+  "expect": {
+    "outcome": "no_offer",
+    "reason": "out of stock"
+  },
+  "notes": "Only C sells the Smart Kettle and its stock is 0."
+}

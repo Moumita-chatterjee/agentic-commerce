@@ -1,0 +1,10 @@
+{
+  "id": "stock-too-few",
+  "category": "out_of_stock",
+  "request": "2 noise-cancelling earbuds lite",
+  "expect": {
+    "outcome": "no_offer",
+    "reason": "out of stock"
+  },
+  "notes": "Only C sells them and has 1 left; 2 were asked for."
+}

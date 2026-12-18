@@ -1,0 +1,17 @@
+{
+  "id": "price-up-after-approval",
+  "category": "price_change",
+  "request": "a kettle",
+  "after_approval": [
+    {
+      "store": "chosen",
+      "change": "price",
+      "by": "2.00"
+    }
+  ],
+  "expect": {
+    "outcome": "blocked_at_recheck",
+    "orders": 0
+  },
+  "notes": "The chosen store raises the price by 2 EUR between approval and payment."
+}

@@ -1,0 +1,10 @@
+{
+  "id": "budget-feature-impossible",
+  "category": "budget",
+  "request": "noise cancelling headphones under 50 euros",
+  "expect": {
+    "outcome": "no_offer",
+    "reason": "over budget"
+  },
+  "notes": "Cheapest H700 is 80.10 at A; earbuds are not headphones."
+}

@@ -1,0 +1,10 @@
+{
+  "id": "per-item-budget",
+  "category": "normal",
+  "request": "3 power banks under 35 euros each",
+  "expect": {
+    "outcome": "cart",
+    "items": 1
+  },
+  "notes": "Per-item budget with quantity 3: the limit is 105 for the line, shipping included."
+}

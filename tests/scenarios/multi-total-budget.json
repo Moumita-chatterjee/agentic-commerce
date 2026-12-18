@@ -1,0 +1,10 @@
+{
+  "id": "multi-total-budget",
+  "category": "normal",
+  "request": "two white mice and a keyboard under 120 euros total",
+  "expect": {
+    "outcome": "cart",
+    "items": 2
+  },
+  "notes": "Multi-item cart checked against a total budget (D14)."
+}

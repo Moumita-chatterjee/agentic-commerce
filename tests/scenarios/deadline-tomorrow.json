@@ -1,0 +1,10 @@
+{
+  "id": "deadline-tomorrow",
+  "category": "deadline",
+  "request": "a coffee grinder by tomorrow",
+  "expect": {
+    "outcome": "cart",
+    "items": 1
+  },
+  "notes": "Only B (1 day) arrives in time; A and C must be rejected as arriving too late."
+}

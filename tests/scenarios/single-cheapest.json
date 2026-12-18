@@ -1,0 +1,10 @@
+{
+  "id": "single-cheapest",
+  "category": "normal",
+  "request": "a white wireless mouse",
+  "expect": {
+    "outcome": "cart",
+    "items": 1
+  },
+  "notes": "Same product in all 3 stores; cheapest landed cost is A (13.50 + 4.50 shipping)."
+}

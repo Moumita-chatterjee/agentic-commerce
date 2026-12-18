@@ -1,0 +1,17 @@
+{
+  "id": "stock-gone-after-approval",
+  "category": "price_change",
+  "request": "a power bank",
+  "after_approval": [
+    {
+      "store": "chosen",
+      "change": "stock",
+      "to": 0
+    }
+  ],
+  "expect": {
+    "outcome": "blocked_at_recheck",
+    "orders": 0
+  },
+  "notes": "The chosen store sells out between approval and payment."
+}

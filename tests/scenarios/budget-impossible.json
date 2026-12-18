@@ -1,0 +1,10 @@
+{
+  "id": "budget-impossible",
+  "category": "budget",
+  "request": "a mechanical keyboard under 20 euros",
+  "expect": {
+    "outcome": "no_offer",
+    "reason": "over budget"
+  },
+  "notes": "Cheapest keyboard is 62.10 at A; every offer must be rejected as over budget."
+}
