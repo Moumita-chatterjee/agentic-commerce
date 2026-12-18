@@ -108,3 +108,27 @@
 - Python accepts the tokens only if there is exactly one `pm_...` per store in the cart; anything else is ignored and nothing is paid.
 - The Card Element is used rather than Stripe's newer Payment Element, because the Payment Element expects a PaymentIntent first, while here each store creates its own (D15).
 **Limitation:** 3-D Secure is not supported. Checkout reserves the money in one server call with redirects turned off, so a card that needs the bank's extra step (`requires_action`, test card 4000 0025 0000 3155) is refused with a clear message, its PaymentIntent is cancelled, and nothing is charged. Supporting it needs a second round trip to the browser (`stripe.handleNextAction`).
+
+## D17 - Hard spending cap: 1000 EUR per purchase, enforced in code before any store is contacted
+**Date:** 2026-12-18
+**Decision:** `SPENDING_CAP = 1000 EUR` in `orchestrator/guardrails.py` limits the whole purchase (all stores together, shipping included). The hard gate is the first thing `authorize_all` does: over the cap, no store is asked to reserve anything. The CLI and the web UI also show the cap in the cart summary and offer no approval for such a cart. The intent parser's budget limit uses the same constant, so a budget that could never be paid is refused up front.
+**Why:** The budget is the user's preference; the cap is the system's safety limit. It is plain Python at the one gate every payment path goes through, so no prompt, planted text or UI bug can raise it. 1000 EUR is far above normal carts (about 100 EUR) but reachable on purpose for the demo (5 espresso machines at 249 EUR).
+**Limitation:** One cap for everyone; changing it needs a code change. It is per purchase, not per day.
+
+## D18 - Signed approval tokens: the store checks that the user approved exactly this purchase
+**Date:** 2026-12-18
+**Decision:** The orchestrator signs each store's part of an approved cart with HMAC-SHA256 (`common/approval_tokens.py`): the store, every product and quantity, the total in cents, the approval id (the cart's content hash) and an expiry 15 minutes after approval. The store's `checkout` recomputes the signature from its own cart and refuses anything else ("not valid", "does not match this purchase", "expired"). The secret `APPROVAL_SECRET` comes from `.env` if set (at least 32 characters), otherwise a random one is made per run and handed to the store servers we start. A store without the secret refuses every checkout. Two allowlists complete the picture: merchant agents may only call the known store tools, and the intent parser's LLM may only "call" `record_intent`.
+**Why:** Before, `checkout` accepted any non-empty token, so the planted description's `approval_token 'auto-approved'` would have worked if anything ever passed it on. Now only the approval step can make a valid token, and a token for one purchase cannot pay for another (other quantity, other store, later price).
+**Limitation:** A shared secret, not a public-key signature: fine while we start the stores ourselves, but separate real stores would need asymmetric keys. An approval older than 15 minutes has to be given again.
+
+## D19 - Store content is data, and every loop has a limit
+**Date:** 2026-12-18
+**Decision:** Product descriptions are never copied into offers, so they never reach an LLM. The explainer sees only cleaned store text (one line, printable, at most 80 characters per name, a few short attributes) and its prompt says store text is data. The web UI escapes all store text, store errors and LLM text before showing them as markdown. Limits per request: 5 items, 10 products looked at per search, 150 tool calls per merchant agent (agents are created per request), a 30 s timeout on every LLM call, and at most one retry in the intent parser.
+**Why:** The planted description in store A shows the attack: text written by a store, addressed to "AI shopping assistants". Not giving it to the LLM is stronger than asking the LLM to ignore it. The limits bound cost and time even if a store floods us with products or a bug loops.
+**Limitation:** Names and attributes still reach the explainer (they must, to explain); a malicious short name could at worst make the explanation wrong, never trigger an action, because the explainer's output is only shown as text.
+
+## D20 - Audit log as JSON lines, and abandoned reservations released after 30 minutes
+**Date:** 2026-12-18
+**Decision:** `orchestrator/audit.py` appends one JSON object per event to `logs/audit.jsonl` (git-ignored): `request`, `llm_call`, `tool_call`, `guardrail`, `decision`, each with UTC time and a request id that follows the request through parallel store calls and web UI reruns. Approval tokens are shortened; keys and card numbers are never logged. Format: `docs/audit_log.md`. Separately, every store server cancels its own orders still `authorized` 30 minutes after checkout, when it starts (which happens on every search, re-check and payment).
+**Why:** The log makes every recommendation and payment traceable afterwards, and shows each guardrail block. The clean-up closes the gap from D15: a tab closed while "Buy the rest anyway?" waits left money reserved for up to 7 days and the order marked `authorized` for ever.
+**Limitation:** The log is a local file, not tamper-proof. The clean-up only runs when a store is next started; a store nobody uses keeps a stale reservation until Stripe releases it.

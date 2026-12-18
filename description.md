@@ -180,19 +180,19 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 **Goal:** Demonstrable safety controls that work independently of the LLM.
 
 ### Subtasks
-- [ ] Tool allowlist: only the Orchestrator may call `checkout`, and only with a valid approval token
-- [ ] Hard spending cap enforced in code
-- [ ] Treat all store content as data: verify the planted malicious description is ignored
-- [ ] Limit agent loop iterations and tool calls per request
-- [ ] Implement audit log (JSON lines with request ID, timestamps, LLM calls, tool calls, decisions)
-- [ ] Clean up abandoned reservations: cancel orders still `authorized` after a time limit (a tab closed while "Buy the rest anyway?" waits leaves them; Stripe releases the card hold after ~7 days, but the store DB keeps saying `authorized`)
-- [ ] Write tests for each guardrail
+- [X] Tool allowlist: only the Orchestrator may call `checkout`, and only with a valid approval token
+- [X] Hard spending cap enforced in code
+- [X] Treat all store content as data: verify the planted malicious description is ignored
+- [X] Limit agent loop iterations and tool calls per request
+- [X] Implement audit log (JSON lines with request ID, timestamps, LLM calls, tool calls, decisions)
+- [X] Clean up abandoned reservations: cancel orders still `authorized` after a time limit (a tab closed while "Buy the rest anyway?" waits leaves them; Stripe releases the card hold after ~7 days, but the store DB keeps saying `authorized`)
+- [X] Write tests for each guardrail
 
 ### Deliverables
 - `orchestrator/guardrails.py`, `logs/audit.jsonl` format, `tests/test_guardrails.py`
 
 ### Done when
-- [ ] Each guardrail has a passing test showing it blocks the unsafe action
+- [X] Each guardrail has a passing test showing it blocks the unsafe action
 
 ---
 
