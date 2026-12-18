@@ -9,6 +9,12 @@ from decimal import Decimal
 SPENDING_CAP = Decimal("1000")     # EUR per purchase, all stores together; changed only in code (D17)
 
 
+# Limits per request (M6): every loop and every LLM call has an upper bound.
+MAX_ITEMS_PER_REQUEST = 5          # each item = a search at every store + one LLM explanation
+MAX_PRODUCTS_PER_SEARCH = 10       # each product looked at = 2 more tool calls (stock, shipping)
+MAX_TOOL_CALLS_PER_AGENT = 150     # backstop: 5 items x (1 search + 10 x 2) = 105 calls fits easily
+LLM_TIMEOUT_SECONDS = 30           # one LLM call; the intent parser retries at most once
+
 # The only store tools our agents may call (anything else a store offers is refused).
 STORE_TOOLS = frozenset({"search_products", "get_product_details", "check_inventory", "get_shipping_quote",
                          "create_cart", "checkout", "capture_payment", "cancel_payment"})

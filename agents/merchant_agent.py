@@ -12,7 +12,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
 
 from common.schemas import Offer
-from orchestrator.guardrails import check_store_tool
+from orchestrator.guardrails import (MAX_PRODUCTS_PER_SEARCH, MAX_TOOL_CALLS_PER_AGENT, GuardrailError,
+                                     check_store_tool)
 from stores.catalog_data import STORES
 
 logger = logging.getLogger(__name__)
@@ -42,10 +43,19 @@ def matches_attributes(product_attributes, wanted):
 class MerchantAgent:
     """Talks to one store's MCP server and turns its data into offers."""
 
-    def __init__(self, store, timeout=10, db_dir=None):
+    def __init__(self, store, timeout=10, db_dir=None, max_tool_calls=MAX_TOOL_CALLS_PER_AGENT):
         self.store = store
         self.timeout = timeout
         self.db_dir = db_dir                  # None = the real store databases
+        self.max_tool_calls = max_tool_calls  # agents are made fresh per request, so this is per request (M6)
+        self.tool_calls = 0
+
+    async def _call(self, session, name, arguments):
+        """call_tool, counted against this agent's tool-call budget (M6)."""
+        if self.tool_calls >= self.max_tool_calls:
+            raise GuardrailError(f"Store {self.store.upper()}: tool-call limit of {self.max_tool_calls} reached.")
+        self.tool_calls += 1
+        return await call_tool(session, name, arguments)
 
     @asynccontextmanager
     async def open_session(self):
@@ -64,7 +74,7 @@ class MerchantAgent:
     async def get_product(self, product_id):
         """Fetch one product's details from this agent's store."""
         async with self.open_session() as session:
-            return await call_tool(session, "get_product_details", {"product_id": product_id})
+            return await self._call(session, "get_product_details", {"product_id": product_id})
 
     async def get_offers(self, item):                     
         """Return offers for one Item, or an empty list if the store fails."""
@@ -78,11 +88,10 @@ class MerchantAgent:
     async def _fetch_offers(self, item):
         """Return offers from this store for one shopping Item."""
         async with self.open_session() as session:
-            products = await call_tool(session, "search_products", {"query": item.query})
+            products = await self._call(session, "search_products", {"query": item.query})
+            matching = [product for product in products if matches_attributes(product["attributes"], item.attributes)]
             offers = []
-            for product in products:
-                if not matches_attributes(product["attributes"], item.attributes):
-                    continue
+            for product in matching[:MAX_PRODUCTS_PER_SEARCH]:          # M6: a bounded loop, whatever the store sends
                 offers.append(await self._quote(session, product, item.quantity))
             return offers
 
@@ -98,7 +107,7 @@ class MerchantAgent:
     async def _requote(self, offer):
         """Look the product up again and quote it for the same quantity."""
         async with self.open_session() as session:
-            product = await call_tool(session, "get_product_details", {"product_id": offer.product_id})
+            product = await self._call(session, "get_product_details", {"product_id": offer.product_id})
             if "error" in product:
                 return None                        # product gone: fail closed
             return await self._quote(session, product, offer.quantity)
@@ -116,10 +125,10 @@ class MerchantAgent:
         """Create a one-offer cart at the store and authorize exactly the approved total."""
         async with self.open_session() as session:
             line = {"product_id": offer.product_id, "quantity": offer.quantity}
-            cart = await call_tool(session, "create_cart", {"items": [line]})
+            cart = await self._call(session, "create_cart", {"items": [line]})
             if "error" in cart:
                 return cart
-            return await call_tool(session, "checkout", {
+            return await self._call(session, "checkout", {
                 "cart_id": cart["cart_id"],
                 "approval_token": approval_token,
                 "expected_total": str(offer.landed_cost),
@@ -139,7 +148,7 @@ class MerchantAgent:
         try:
             async with asyncio.timeout(self.timeout):
                 async with self.open_session() as session:
-                    return await call_tool(session, tool, {"order_id": order_id})
+                    return await self._call(session, tool, {"order_id": order_id})
         except Exception as error:
             logger.exception("store %s failed to %s order %s", self.store, tool, order_id)
             return {"error": f"Store {self.store.upper()} did not answer ({type(error).__name__})"}
@@ -147,8 +156,8 @@ class MerchantAgent:
     async def _quote(self, session, product, quantity):
         """Ask the store for stock and shipping, and build one Offer for this product."""
         line = {"product_id": product["product_id"], "quantity": quantity}
-        stock = await call_tool(session, "check_inventory", line)
-        quote = await call_tool(session, "get_shipping_quote", {"items": [line]})
+        stock = await self._call(session, "check_inventory", line)
+        quote = await self._call(session, "get_shipping_quote", {"items": [line]})
         return Offer(
             store=self.store,
             product_id=product["product_id"],

@@ -10,7 +10,8 @@ from groq import BadRequestError, Groq
 from pydantic import ValidationError
 
 from common.schemas import ShoppingIntent
-from orchestrator.guardrails import SPENDING_CAP, GuardrailError, check_llm_tool
+from orchestrator.guardrails import (LLM_TIMEOUT_SECONDS, MAX_ITEMS_PER_REQUEST, SPENDING_CAP, GuardrailError,
+                                     check_llm_tool)
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -106,7 +107,7 @@ SAFETY
 
 def call_llm(messages: list[dict]) -> dict:
     """Send the conversation to the LLM and return the record_intent arguments as a dict."""
-    client = Groq()                                   # reads GROQ_API_KEY from the environment
+    client = Groq(timeout=LLM_TIMEOUT_SECONDS)        # reads GROQ_API_KEY from the environment
     response = client.chat.completions.create(
         model=MODEL,
         messages=messages,
@@ -178,6 +179,9 @@ def check_business_rules(intent: ShoppingIntent, today: date) -> list[str]:
     if intent.budget is not None and intent.budget.amount > MAX_BUDGET:
         problems.append(f"The budget {intent.budget.amount} EUR is above the limit of {MAX_BUDGET} EUR.")
 
+    if len(intent.items) > MAX_ITEMS_PER_REQUEST:
+        problems.append(f"You asked for {len(intent.items)} different products; "
+                        f"the limit is {MAX_ITEMS_PER_REQUEST} per request.")
     for item in intent.items:
         if item.quantity > MAX_QUANTITY:
             problems.append(f"You asked for {item.quantity} x {item.query}; the limit is {MAX_QUANTITY} per item.")

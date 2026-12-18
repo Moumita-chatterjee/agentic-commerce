@@ -6,7 +6,7 @@ import logging
 from groq import Groq
 
 from common.schemas import Item, Offer
-from orchestrator.guardrails import clean_store_attributes, clean_store_text
+from orchestrator.guardrails import LLM_TIMEOUT_SECONDS, clean_store_attributes, clean_store_text
 from orchestrator.intent_parser import MODEL
 
 logger = logging.getLogger(__name__)
@@ -59,7 +59,7 @@ def build_explain_messages(item: Item, offers: list[Offer], priority: str) -> li
 def explain_top_offers(item: Item, offers: list[Offer], priority: str) -> str | None:
     """1-2 sentences on why offer 1 is first, or None if the LLM call fails."""
     try:
-        response = Groq().chat.completions.create(
+        response = Groq(timeout=LLM_TIMEOUT_SECONDS).chat.completions.create(
             model=MODEL,
             messages=build_explain_messages(item, offers, priority),
             temperature=0,

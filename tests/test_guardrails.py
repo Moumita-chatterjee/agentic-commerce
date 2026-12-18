@@ -177,7 +177,7 @@ def groq_calling(tool_name):
     def create(**kwargs):
         call = SimpleNamespace(function=SimpleNamespace(name=tool_name, arguments='{"items": [{"query": "mouse"}]}'))
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(tool_calls=[call]))])
-    return lambda: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    return lambda **kwargs: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
 
 def test_llm_asking_for_another_tool_is_refused(monkeypatch):
@@ -245,3 +245,78 @@ def test_store_text_cannot_become_markup_in_the_page():
     shown = markdown_safe("Cable [click me](http://evil.example) | <img src=x> \n# Free")
     assert "[click me](" not in shown and "](http" not in shown
     assert "\\|" in shown and "\\<img" in shown and "\n" not in shown
+
+
+# --- 4. Bounded loops and tool calls per request ---------------------------------------------
+
+from contextlib import asynccontextmanager
+
+from agents.merchant_agent import MerchantAgent
+from orchestrator import explainer
+from orchestrator.guardrails import LLM_TIMEOUT_SECONDS, MAX_ITEMS_PER_REQUEST, MAX_PRODUCTS_PER_SEARCH
+from orchestrator.intent_parser import check_business_rules
+
+
+class FloodingStoreSession:
+    """A misbehaving store: every search returns 25 products. Records every tool call it receives."""
+
+    def __init__(self):
+        self.calls = []
+
+    async def call_tool(self, name, arguments):
+        self.calls.append(name)
+        replies = {
+            "search_products": [{"product_id": f"A-9{i:02}", "name": f"Mouse {i}", "attributes": {}, "price": "5.00"}
+                                for i in range(25)],
+            "check_inventory": {"available": True},
+            "get_shipping_quote": {"shipping": "1.00", "delivery_date": "2026-12-22"},
+        }
+        return SimpleNamespace(is_error=False, structured_content={"result": replies[name]})
+
+
+def agent_on(session, **kwargs):
+    agent = MerchantAgent("a", **kwargs)
+
+    @asynccontextmanager
+    async def fake_session():
+        yield session
+    agent.open_session = fake_session
+    return agent
+
+
+@pytest.mark.anyio
+async def test_a_flooding_store_is_read_only_up_to_the_limit():
+    session = FloodingStoreSession()
+    offers = await agent_on(session).get_offers(Item(query="mouse"))
+    assert len(offers) == MAX_PRODUCTS_PER_SEARCH                     # 10, not 25
+    assert len(session.calls) == 1 + 2 * MAX_PRODUCTS_PER_SEARCH       # 21 calls, not 51
+
+
+@pytest.mark.anyio
+async def test_tool_call_budget_stops_the_agent():
+    """Over its budget the agent stops calling the store and returns no offers (fail closed)."""
+    session = FloodingStoreSession()
+    offers = await agent_on(session, max_tool_calls=5).get_offers(Item(query="mouse"))
+    assert offers == []
+    assert len(session.calls) == 5                                      # the 6th call was never sent
+
+
+def test_too_many_items_in_one_request_is_refused():
+    many = ShoppingIntent(items=[{"query": f"thing {i}"} for i in range(MAX_ITEMS_PER_REQUEST + 1)])
+    problems = check_business_rules(many, date(2026, 12, 18))
+    assert any("different products" in problem for problem in problems)
+    allowed = ShoppingIntent(items=[{"query": f"thing {i}"} for i in range(MAX_ITEMS_PER_REQUEST)])
+    assert check_business_rules(allowed, date(2026, 12, 18)) == []
+
+
+def test_every_llm_call_has_a_timeout(monkeypatch):
+    seen = []
+
+    def recording_groq(**kwargs):
+        seen.append(kwargs)
+        return groq_calling("record_intent")()
+    monkeypatch.setattr(intent_parser, "Groq", recording_groq)
+    monkeypatch.setattr(explainer, "Groq", recording_groq)
+    parse_intent("a mouse")
+    explainer.explain_top_offers(Item(query="mouse"), [make_offer("a", "A-101", "5.00")], "cheapest")
+    assert [kwargs.get("timeout") for kwargs in seen] == [LLM_TIMEOUT_SECONDS, LLM_TIMEOUT_SECONDS]

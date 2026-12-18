@@ -65,7 +65,7 @@ def fake_groq(content=None, error=None):
         message = SimpleNamespace(content=content)
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
     completions = SimpleNamespace(create=create)
-    return lambda: SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    return lambda **kwargs: SimpleNamespace(chat=SimpleNamespace(completions=completions))
 
 
 ITEM = Item(query="mouse", quantity=2)
