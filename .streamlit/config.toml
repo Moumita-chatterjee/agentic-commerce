@@ -1,0 +1,13 @@
+# The look of the web UI (M7). Streamlit reads this from the folder it is started in (the project root).
+[theme]
+base = "light"
+primaryColor = "#0D9488"               # teal: buttons, links, focus rings
+backgroundColor = "#F7FAF9"            # very light grey-green page
+secondaryBackgroundColor = "#E3F2EF"   # soft teal: chat input, sidebar, table headers
+textColor = "#1F2937"                  # dark slate, softer than black
+baseRadius = "large"                   # rounder buttons and boxes
+font = "sans-serif"
+
+[theme.sidebar]
+backgroundColor = "#0F3D3A"            # deep teal sidebar (for later)
+textColor = "#F0FDFA"

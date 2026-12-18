@@ -137,9 +137,26 @@ def pay(cart, approval, payment_methods):
     return lines + confirmation(reserved), None
 
 
+BANNER = """
+<div style="background: linear-gradient(135deg, #0D9488 0%, #2563EB 100%);
+            border-radius: 18px; padding: 26px 30px; color: white; margin-bottom: 14px;">
+  <div style="font-size: 2.1rem; font-weight: 800;">🛒 Agentic Commerce</div>
+  <div style="font-size: 1.05rem; opacity: 0.92; margin-top: 6px;">
+    Tell me what you need. I compare three stores, explain the best pick,
+    and pay only after you approve.</div>
+  <span style="display: inline-block; margin-top: 14px; padding: 4px 12px; border-radius: 999px;
+               background: rgba(255, 255, 255, 0.2); font-size: 0.85rem;">
+    🧪 Stripe test mode: no real money</span>
+</div>
+"""
+STEPS = [("🔎", "Search", "3 stores at once"), ("⚖️", "Compare", "price, shipping, delivery"),
+         ("✅", "Approve", "nothing is bought before you say yes"), ("💳", "Pay", "each store charges its own part")]
+EXAMPLES = ["two white mice and a keyboard under 120 euros total",
+            "a mouse and a keyboard, balance price and delivery speed",
+            "a kettle, as fast as possible"]
+
 st.set_page_config(page_title="Agentic Commerce", page_icon="🛒")
-st.title("🛒 Agentic Commerce")
-st.caption("Tell me what you need. I compare three stores, you approve, then I pay (Stripe test mode).")
+st.markdown(BANNER, unsafe_allow_html=True)       # our own fixed text only, never user or store text
 
 if "messages" not in st.session_state:
     st.session_state.messages = []                   # the chat so far, as (role, text)
@@ -147,6 +164,16 @@ if "pending" not in st.session_state:
     st.session_state.pending = None                  # a request still waiting for the user's answer
 if "stage" not in st.session_state:
     st.session_state.stage = None                    # None, "cart" (waiting for approval) or "approved" (choose card, pay) or "partial"
+
+example = None
+if not st.session_state.messages:                    # the welcome screen, before the first message
+    for column, (icon, title, text) in zip(st.columns(4), STEPS):
+        with column.container(border=True, height="stretch"):   # all four cards as tall as the tallest
+            st.markdown(f"### {icon}\n**{title}**\n\n:gray[{text}]")
+    st.markdown("**Try one of these:**")
+    for text in EXAMPLES:
+        if st.button(text, icon=":material/arrow_forward:"):
+            example = text
 
 for role, text in st.session_state.messages:         # redraw the whole chat on every rerun
     with st.chat_message(role):
@@ -206,7 +233,7 @@ if st.session_state.stage is None and st.session_state.messages:   # nothing wai
             del st.session_state[key]
         st.rerun()
 
-request = st.chat_input("e.g. two white mice and a keyboard under 120 euros total")
+request = st.chat_input("e.g. two white mice and a keyboard under 120 euros total") or example
 if request:
     st.session_state.messages.append(("user", request))
     with st.chat_message("user"):                   # show it now, not only after the rerun
