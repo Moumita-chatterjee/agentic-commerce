@@ -10,13 +10,14 @@ from groq import BadRequestError, Groq
 from pydantic import ValidationError
 
 from common.schemas import ShoppingIntent
+from orchestrator.guardrails import SPENDING_CAP
 
 load_dotenv()
 logger = logging.getLogger(__name__)
 
 MODEL = "openai/gpt-oss-120b"
 MAX_ATTEMPTS = 2          # first try + one retry with the error message
-MAX_BUDGET = Decimal("1000")      # hard cap in EUR; a bigger budget is probably a parsing mistake
+MAX_BUDGET = SPENDING_CAP        # a budget above the hard spending cap could never be paid (D17)
 MAX_QUANTITY = 10                 # per item
 
 

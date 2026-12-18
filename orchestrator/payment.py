@@ -4,6 +4,7 @@ import asyncio
 
 from common.schemas import Cart, Offer
 from orchestrator.approval import Approval
+from orchestrator.guardrails import spending_cap_problem
 
 
 DEFAULT_CARD = "pm_card_visa"            # Stripe test card that always succeeds
@@ -13,6 +14,9 @@ async def authorize_all(cart: Cart, approval: Approval, agents,
                         payment_methods: dict[str, str] | None = None) -> tuple[list[tuple[Offer, str]], list[tuple[Offer, str]]]:
     """Reserve payment for every offer in parallel: (reserved as (offer, order_id), failed as (offer, reason)).
     payment_methods maps a store to a Stripe test card; any other store uses DEFAULT_CARD."""
+    problem = spending_cap_problem(cart.total)
+    if problem:                                   # the hard gate (M6): no store is even asked
+        return [], [(offer, problem) for offer in cart.offers]
     payment_methods = payment_methods or {}
     by_store = {agent.store: agent for agent in agents}
     replies = await asyncio.gather(*(

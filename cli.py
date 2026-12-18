@@ -10,6 +10,7 @@ from common.labels import offer_label
 from orchestrator.approval import approve, recheck_cart
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
+from orchestrator.guardrails import spending_cap_problem
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
 from orchestrator.orchestrator import build_cart, explain_no_offers, find_offers
 from orchestrator.payment import authorize_all, cancel_all, capture_all
@@ -42,6 +43,9 @@ def show_cart(cart, budget):
     for offer in cart.offers:
         show_offer(offer)
     print(f"  Total: {cart.total} EUR")
+    cap = spending_cap_problem(cart.total)
+    if cap:
+        print(f"  ✗ {cap}")
     if budget is None or budget.scope == "per_item":
         return
     if cart_within_budget(cart.offers, budget):
@@ -54,6 +58,9 @@ def ask_approval(cart, budget):
     """Ask the user; only an explicit yes approves. Returns an Approval or None."""
     if not cart_within_budget(cart.offers, budget):
         print("\nThis cart is over your budget, so it can't be approved.")
+        return None
+    if spending_cap_problem(cart.total):
+        print("\nThis cart is over the spending cap, so it can't be approved.")
         return None
     if not ask_yes(f"\nApprove this cart for {cart.total} EUR? [y/N] "):
         print("Not approved. Nothing was bought.")

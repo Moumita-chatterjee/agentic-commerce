@@ -17,6 +17,7 @@ from common.labels import offer_label
 from orchestrator.approval import approve, recheck_cart
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
+from orchestrator.guardrails import spending_cap_problem
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
 from orchestrator.orchestrator import build_cart, explain_no_offers, find_offers
 from orchestrator.payment import authorize_all, cancel_all, capture_all
@@ -103,6 +104,9 @@ def cart_summary(cart, budget):
     for offer in cart.offers:
         lines.append(f"| {offer_label(offer)} | {store_badge(offer.store)} | {offer.landed_cost} | {offer.delivery_date} |")
     lines += ["", f"**Total: {cart.total} EUR**"]
+    cap = spending_cap_problem(cart.total)
+    if cap:
+        lines.append(color("red", f"✗ {cap} This cart can't be approved."))
     if budget is not None and budget.scope != "per_item":
         if cart_within_budget(cart.offers, budget):
             lines.append(color("green", f"✓ within your {budget.amount} EUR total budget"))
@@ -315,6 +319,6 @@ if request:
         if cart:
             st.session_state.cart = cart
             st.session_state.messages.append(("assistant", cart_summary(cart, intent.budget)))
-            if cart_within_budget(cart.offers, intent.budget):
+            if cart_within_budget(cart.offers, intent.budget) and not spending_cap_problem(cart.total):
                 st.session_state.stage = "cart"
     st.rerun()
