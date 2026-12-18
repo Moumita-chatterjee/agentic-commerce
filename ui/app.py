@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))     # project ro
 import streamlit as st
 
 from agents.merchant_agent import create_agents
-from common.labels import offer_label
+from common.labels import markdown_safe, offer_label as plain_offer_label
 from orchestrator.approval import approve, recheck_cart
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
@@ -30,6 +30,11 @@ PAY_WITH = ["Enter card details", "Demo test cards per store"]
 TEST_CARDS_HELP = ("Stripe test mode: 4242 4242 4242 4242 succeeds, 4000 0000 0000 0002 is declined, "
                    "4000 0025 0000 3155 needs 3-D Secure. Any future date, any CVC.")
 STORE_COLORS = {"a": "violet", "b": "blue", "c": "orange"}   # one colour per store, used everywhere
+
+
+def offer_label(offer):
+    """The product label, with store-written text escaped so it shows as plain text (M6)."""
+    return markdown_safe(plain_offer_label(offer))
 
 
 def color(name, text):
@@ -49,7 +54,7 @@ def bullet_list(lines):
 def item_label(item):
     """e.g. "2 x mouse (color: white)"."""
     details = ", ".join(f"{key}: {value}" for key, value in item.attributes.items())
-    return f"{item.quantity} x {item.query}" + (f" ({details})" if details else "")
+    return markdown_safe(f"{item.quantity} x {item.query}" + (f" ({details})" if details else ""))
 
 
 def reply_to(text):
@@ -87,13 +92,13 @@ def search_answer(intent):
     for result in results:
         parts.append(f"**{item_label(result.item)}**")
         if not result.valid:
-            parts.append(explain_no_offers(result))
+            parts.append(markdown_safe(explain_no_offers(result)))
             continue
         top = result.valid[:TOP_N]
         parts.append(offers_table(top))
         explanation = explain_top_offers(result.item, top, intent.priority)
         if explanation:
-            parts.append(f"> 💡 {explanation}")          # LLM text: never inside colour markup
+            parts.append(f"> 💡 {markdown_safe(explanation)}")          # LLM text: never inside colour markup
     return "\n\n".join(parts), results
 
 
@@ -127,16 +132,17 @@ def confirmation(reserved):
     not_paid = [(offer, reply["error"]) for offer, reply in results if "error" in reply]
     if not paid:
         return (["### " + color("red", "❌ Payment failed")]
-                + [color("red", f"✗ {offer_label(offer)}: {error}") for offer, error in not_paid]
+                + [color("red", f"✗ {offer_label(offer)}: {markdown_safe(error)}") for offer, error in not_paid]
                 + ["Nothing was charged."])
     total_paid = sum((Decimal(reply["total"]) for _, reply in paid), Decimal("0"))   # what the stores charged
-    rows = "\n".join(f"| {offer_label(offer)} | {store_badge(offer.store)} | {reply['total']} EUR | `{reply['order_id']}` |"
+    rows = "\n".join(f"| {offer_label(offer)} | {store_badge(offer.store)} | {markdown_safe(reply['total'])} EUR "
+                     f"| `{str(reply['order_id']).replace('`', '')}` |"
                      for offer, reply in paid)
     heading = color("green", "✅ Order complete") if not not_paid else color("orange", "⚠️ Order partly complete")
     lines = ["### " + heading,
              "| Product | Store | Paid | Order ID |\n|---|---|---|---|\n" + rows,
              f"**Total paid: {total_paid} EUR**"]
-    lines += [color("red", f"✗ {offer_label(offer)}: {error} (not charged)") for offer, error in not_paid]
+    lines += [color("red", f"✗ {offer_label(offer)}: {markdown_safe(error)} (not charged)") for offer, error in not_paid]
     return lines
 
 
@@ -146,13 +152,13 @@ def pay(cart, approval, payment_methods):
     agents = create_agents()
     problems = asyncio.run(recheck_cart(cart, approval, agents))
     if problems:
-        return (["### " + color("red", "⛔ Payment blocked")] + [color("red", f"✗ {problem}") for problem in problems]
+        return (["### " + color("red", "⛔ Payment blocked")] + [color("red", f"✗ {markdown_safe(problem)}") for problem in problems]
                 + ["Nothing was charged. Please search again."], None)
     lines = [color("green", "✓ Nothing changed since you approved.")]
     reserved, failed = asyncio.run(authorize_all(cart, approval, agents, payment_methods))
     lines += [f"{color('green', f'✓ {offer_label(offer)}')} {store_badge(offer.store)} "
               f"{color('green', f'{offer.landed_cost} EUR reserved')}" for offer, _ in reserved]
-    lines += [f"{color('red', f'✗ {offer_label(offer)}')} {store_badge(offer.store)} {color('red', reason)}"
+    lines += [f"{color('red', f'✗ {offer_label(offer)}')} {store_badge(offer.store)} {color('red', markdown_safe(reason))}"
               for offer, reason in failed]
     if not reserved:
         return lines + ["### " + color("red", "❌ Payment failed"), "Nothing was charged."], None

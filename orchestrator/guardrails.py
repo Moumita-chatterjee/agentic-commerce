@@ -20,6 +20,23 @@ class GuardrailError(Exception):
     """An action was blocked by a guardrail."""
 
 
+MAX_STORE_TEXT = 80                 # characters of store-written text an LLM may see per field
+MAX_STORE_ATTRIBUTES = 8
+
+
+def clean_store_text(text, limit: int = MAX_STORE_TEXT) -> str:
+    """Store-written text made safe to show an LLM as data: one line, printable, short.
+    Long text is where planted instructions hide; a product name never needs more."""
+    text = "".join(ch for ch in " ".join(str(text).split()) if ch.isprintable())
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def clean_store_attributes(attributes: dict) -> dict:
+    """At most a few attributes, each key and value cleaned like any store text."""
+    return {clean_store_text(key, 30): clean_store_text(value, 30)
+            for key, value in list(attributes.items())[:MAX_STORE_ATTRIBUTES]}
+
+
 def check_store_tool(name: str) -> None:
     """Refuse any store tool that is not on the allowlist."""
     if name not in STORE_TOOLS:
