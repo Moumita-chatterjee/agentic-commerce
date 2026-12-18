@@ -1,7 +1,10 @@
 """Web UI (M7): the full shopping flow in the browser.  Run from the project root:  streamlit run ui/app.py"""
 
 import asyncio
+import os
+import signal
 import sys
+import threading
 from decimal import Decimal
 from pathlib import Path
 
@@ -21,6 +24,17 @@ from orchestrator.payment import authorize_all, cancel_all, capture_all
 TOP_N = 3                 # how many offers to show per item (same as the CLI)
 CARDS = {"Visa (succeeds)": "pm_card_visa",                 # Stripe test cards (D16, option A)
          "Declined card (always fails)": "pm_card_chargeDeclined"}
+STORE_COLORS = {"a": "violet", "b": "blue", "c": "orange"}   # one colour per store, used everywhere
+
+
+def color(name, text):
+    """Streamlit coloured text. Square brackets inside would end the markup early, so they become ( )."""
+    return f":{name}[{str(text).replace('[', '(').replace(']', ')')}]"
+
+
+def store_badge(store):
+    """A coloured pill for a store, the same colour in every table and message."""
+    return f":{STORE_COLORS.get(store, 'gray')}-badge[Store {store.upper()}]"
 
 
 def bullet_list(lines):
@@ -54,7 +68,8 @@ def offers_table(offers):
     lines = ["| # | Product | Store | Price | Shipping | Total | Arrives |",
              "|---|---|---|---|---|---|---|"]
     for rank, offer in enumerate(offers, start=1):
-        lines.append(f"| {rank} | {offer_label(offer)} | {offer.store.upper()} | "
+        best = " :green-badge[Best pick]" if rank == 1 else ""
+        lines.append(f"| {rank} | {offer_label(offer)}{best} | {store_badge(offer.store)} | "
                      f"{offer.unit_price} x {offer.quantity} | {offer.shipping} | "
                      f"**{offer.landed_cost}** | {offer.delivery_date} |")
     return "\n".join(lines)
@@ -73,7 +88,7 @@ def search_answer(intent):
         parts.append(offers_table(top))
         explanation = explain_top_offers(result.item, top, intent.priority)
         if explanation:
-            parts.append(f"→ {explanation}")
+            parts.append(f"> 💡 {explanation}")          # LLM text: never inside colour markup
     return "\n\n".join(parts), results
 
 
@@ -82,14 +97,14 @@ def cart_summary(cart, budget):
     lines = ["**Your cart**", "",
              "| Product | Store | Total | Arrives |", "|---|---|---|---|"]
     for offer in cart.offers:
-        lines.append(f"| {offer_label(offer)} | {offer.store.upper()} | {offer.landed_cost} | {offer.delivery_date} |")
+        lines.append(f"| {offer_label(offer)} | {store_badge(offer.store)} | {offer.landed_cost} | {offer.delivery_date} |")
     lines += ["", f"**Total: {cart.total} EUR**"]
     if budget is not None and budget.scope != "per_item":
         if cart_within_budget(cart.offers, budget):
-            lines.append(f"✓ within your {budget.amount} EUR total budget")
+            lines.append(color("green", f"✓ within your {budget.amount} EUR total budget"))
         else:
-            lines.append(f"✗ over your {budget.amount} EUR total budget by {cart.total - budget.amount} EUR. "
-                         "This cart can't be approved.")
+            lines.append(color("red", f"✗ over your {budget.amount} EUR total budget by "
+                                      f"{cart.total - budget.amount} EUR. This cart can't be approved."))
     return "\n".join(lines)
 
 
@@ -103,15 +118,17 @@ def confirmation(reserved):
     paid = [(offer, reply) for offer, reply in results if "error" not in reply]
     not_paid = [(offer, reply["error"]) for offer, reply in results if "error" in reply]
     if not paid:
-        return (["### ❌ Payment failed"] + [f"✗ {offer_label(offer)}: {error}" for offer, error in not_paid]
+        return (["### " + color("red", "❌ Payment failed")]
+                + [color("red", f"✗ {offer_label(offer)}: {error}") for offer, error in not_paid]
                 + ["Nothing was charged."])
     total_paid = sum((Decimal(reply["total"]) for _, reply in paid), Decimal("0"))   # what the stores charged
-    rows = "\n".join(f"| {offer_label(offer)} | {offer.store.upper()} | {reply['total']} EUR | `{reply['order_id']}` |"
+    rows = "\n".join(f"| {offer_label(offer)} | {store_badge(offer.store)} | {reply['total']} EUR | `{reply['order_id']}` |"
                      for offer, reply in paid)
-    lines = ["### ✅ Order complete" if not not_paid else "### ⚠️ Order partly complete",
+    heading = color("green", "✅ Order complete") if not not_paid else color("orange", "⚠️ Order partly complete")
+    lines = ["### " + heading,
              "| Product | Store | Paid | Order ID |\n|---|---|---|---|\n" + rows,
              f"**Total paid: {total_paid} EUR**"]
-    lines += [f"✗ {offer_label(offer)}: {error} (not charged)" for offer, error in not_paid]
+    lines += [color("red", f"✗ {offer_label(offer)}: {error} (not charged)") for offer, error in not_paid]
     return lines
 
 
@@ -121,18 +138,19 @@ def pay(cart, approval, payment_methods):
     agents = create_agents()
     problems = asyncio.run(recheck_cart(cart, approval, agents))
     if problems:
-        return (["### ⛔ Payment blocked"] + [f"✗ {problem}" for problem in problems]
+        return (["### " + color("red", "⛔ Payment blocked")] + [color("red", f"✗ {problem}") for problem in problems]
                 + ["Nothing was charged. Please search again."], None)
-    lines = ["✓ Nothing changed since you approved."]
+    lines = [color("green", "✓ Nothing changed since you approved.")]
     reserved, failed = asyncio.run(authorize_all(cart, approval, agents, payment_methods))
-    lines += [f"✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR reserved"
-              for offer, _ in reserved]
-    lines += [f"✗ {offer_label(offer)} [store {offer.store.upper()}]  {reason}" for offer, reason in failed]
+    lines += [f"{color('green', f'✓ {offer_label(offer)}')} {store_badge(offer.store)} "
+              f"{color('green', f'{offer.landed_cost} EUR reserved')}" for offer, _ in reserved]
+    lines += [f"{color('red', f'✗ {offer_label(offer)}')} {store_badge(offer.store)} {color('red', reason)}"
+              for offer, reason in failed]
     if not reserved:
-        return lines + ["### ❌ Payment failed", "Nothing was charged."], None
+        return lines + ["### " + color("red", "❌ Payment failed"), "Nothing was charged."], None
     if failed:                                    # some failed: the user decides (D15)
-        question = (f"**Not every store could be paid. "
-                    f"Buy the rest anyway for {reserved_total(reserved)} EUR?**")
+        question = "**" + color("orange", f"Not every store could be paid. "
+                                          f"Buy the rest anyway for {reserved_total(reserved)} EUR?") + "**"
         return lines + [question], reserved
     return lines + confirmation(reserved), None
 
@@ -155,7 +173,7 @@ EXAMPLES = ["two white mice and a keyboard under 120 euros total",
             "a mouse and a keyboard, balance price and delivery speed",
             "a kettle, as fast as possible"]
 
-st.set_page_config(page_title="Agentic Commerce", page_icon="🛒")
+st.set_page_config(page_title="Agentic Commerce", page_icon="🛒", initial_sidebar_state="expanded")
 st.markdown(BANNER, unsafe_allow_html=True)       # our own fixed text only, never user or store text
 
 if "messages" not in st.session_state:
@@ -164,6 +182,28 @@ if "pending" not in st.session_state:
     st.session_state.pending = None                  # a request still waiting for the user's answer
 if "stage" not in st.session_state:
     st.session_state.stage = None                    # None, "cart" (waiting for approval) or "approved" (choose card, pay) or "partial"
+
+if st.session_state.get("exited"):                   # after Exit: say goodbye, then stop the local server
+    st.success("Goodbye! The app has stopped. You can close this tab.", icon="👋")
+    threading.Timer(1.0, os.kill, args=(os.getpid(), signal.SIGTERM)).start()   # 1 s: let the page show it
+    st.stop()
+
+with st.sidebar:
+    st.markdown("## How it works")
+    st.markdown("1. **Ask** in your own words\n"
+                "2. **Compare** three stores side by side\n"
+                "3. **Approve** the cart: nothing is bought before\n"
+                "4. **Pay**: each store charges its own part")
+    st.markdown(":orange-badge[🧪 Stripe test mode: no real money]")
+    st.markdown("**Stores**")
+    st.markdown(" ".join(store_badge(store) for store in STORE_COLORS))
+    st.divider()
+    if st.button("Exit", icon=":material/logout:", width="stretch"):
+        if st.session_state.stage == "partial":      # never leave money reserved behind (D15)
+            with st.spinner("Cancelling the reservations..."):
+                asyncio.run(cancel_all(st.session_state.reserved, create_agents()))
+        st.session_state.exited = True
+        st.rerun()
 
 example = None
 if not st.session_state.messages:                    # the welcome screen, before the first message
@@ -184,7 +224,7 @@ if st.session_state.stage == "cart":                 # drawn only while a cart w
     if approve_column.button(f"Approve {st.session_state.cart.total} EUR", type="primary"):
         st.session_state.approval = approve(st.session_state.cart)
         st.session_state.stage = "approved"
-        st.session_state.messages.append(("assistant", "✓ Approved. Next: payment."))
+        st.session_state.messages.append(("assistant", color("green", "✓ Approved. Next: payment.")))
         st.rerun()
     if cancel_column.button("Not now"):
         st.session_state.stage = None
@@ -208,7 +248,7 @@ if st.session_state.stage == "approved":             # drawn only between Approv
         st.rerun()
     if cancel_column.button("Cancel"):
         st.session_state.stage = None
-        st.session_state.messages.append(("assistant", "### Cancelled\n\nNothing was charged."))
+        st.session_state.messages.append(("assistant", "### :gray[Cancelled]\n\nNothing was charged."))
         st.rerun()
 
 if st.session_state.stage == "partial":              # some stores failed: buy the rest, or cancel (D15)
@@ -224,7 +264,7 @@ if st.session_state.stage == "partial":              # some stores failed: buy t
         with st.spinner("Cancelling..."):
             asyncio.run(cancel_all(reserved, create_agents()))
         st.session_state.stage = None
-        st.session_state.messages.append(("assistant", "### Cancelled\n\nNothing was charged."))
+        st.session_state.messages.append(("assistant", "### :gray[Cancelled]\n\nNothing was charged."))
         st.rerun()
 
 if st.session_state.stage is None and st.session_state.messages:   # nothing waiting: safe to wipe
