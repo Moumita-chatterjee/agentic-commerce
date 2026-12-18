@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))     # project root: Streamlit only adds ui/
@@ -92,28 +93,40 @@ def cart_summary(cart, budget):
     return "\n".join(lines)
 
 
+def reserved_total(reserved):
+    return sum((offer.landed_cost for offer, _ in reserved), Decimal("0"))
+
+
+def capture_lines(reserved):
+    """Capture every reservation; one line per offer."""
+    lines = []
+    for offer, reply in asyncio.run(capture_all(reserved, create_agents())):
+        if "error" in reply:
+            lines.append(f"✗ {offer_label(offer)}: {reply['error']} (not charged)")
+        else:
+            lines.append(f"✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR paid")
+    return lines
+
+
 def pay(cart, approval, payment_methods):
-    """Re-check, reserve, then capture (D15). Returns the lines to show; draws nothing while it works."""
+    """Re-check, reserve, then capture (D15); draws nothing while it works.
+    Returns the lines to show, and the reservations waiting for the user's answer (None if nothing waits)."""
     agents = create_agents()
     problems = asyncio.run(recheck_cart(cart, approval, agents))
     if problems:
-        return [f"✗ {problem}" for problem in problems] + ["Payment blocked: please search again."]
+        return [f"✗ {problem}" for problem in problems] + ["Payment blocked: please search again."], None
     lines = ["✓ Nothing changed since you approved."]
     reserved, failed = asyncio.run(authorize_all(cart, approval, agents, payment_methods))
     lines += [f"✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR reserved"
               for offer, _ in reserved]
     lines += [f"✗ {offer_label(offer)} [store {offer.store.upper()}]  {reason}" for offer, reason in failed]
     if not reserved:
-        return lines + ["Payment failed. Nothing was charged."]
-    if failed:                                    # step 6 will ask; until then, the safe default: no
-        asyncio.run(cancel_all(reserved, agents))
-        return lines + ["Not every store could be paid, so everything was cancelled. Nothing was charged."]
-    for offer, reply in asyncio.run(capture_all(reserved, agents)):
-        if "error" in reply:
-            lines.append(f"✗ {offer_label(offer)}: {reply['error']} (not charged)")
-        else:
-            lines.append(f"✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR paid")
-    return lines
+        return lines + ["Payment failed. Nothing was charged."], None
+    if failed:                                    # some failed: the user decides (D15)
+        question = (f"**Not every store could be paid. "
+                    f"Buy the rest anyway for {reserved_total(reserved)} EUR?**")
+        return lines + [question], reserved
+    return lines + capture_lines(reserved), None
 
 
 st.set_page_config(page_title="Agentic Commerce", page_icon="🛒")
@@ -125,7 +138,7 @@ if "messages" not in st.session_state:
 if "pending" not in st.session_state:
     st.session_state.pending = None                  # a request still waiting for the user's answer
 if "stage" not in st.session_state:
-    st.session_state.stage = None                    # None, "cart" (waiting for approval) or "approved" (choose card, pay)
+    st.session_state.stage = None                    # None, "cart" (waiting for approval) or "approved" (choose card, pay) or "partial"
 
 for role, text in st.session_state.messages:         # redraw the whole chat on every rerun
     with st.chat_message(role):
@@ -153,8 +166,9 @@ if st.session_state.stage == "approved":             # drawn only between Approv
     if pay_column.button(f"Pay {cart.total} EUR", type="primary"):
         payment_methods = {store: CARDS[label] for store, label in choices.items()}
         with st.spinner("Re-checking with the stores and paying..."):
-            lines = pay(cart, st.session_state.approval, payment_methods)
-        st.session_state.stage = None
+            lines, waiting = pay(cart, st.session_state.approval, payment_methods)
+        st.session_state.reserved = waiting
+        st.session_state.stage = "partial" if waiting else None
         st.session_state.messages.append(("assistant", "\n\n".join(lines)))
         st.rerun()
     if cancel_column.button("Cancel"):
@@ -162,12 +176,35 @@ if st.session_state.stage == "approved":             # drawn only between Approv
         st.session_state.messages.append(("assistant", "Cancelled. Nothing was bought."))
         st.rerun()
 
+if st.session_state.stage == "partial":              # some stores failed: buy the rest, or cancel (D15)
+    reserved = st.session_state.reserved
+    buy_column, cancel_column = st.columns(2)
+    if buy_column.button(f"Buy the rest for {reserved_total(reserved)} EUR", type="primary"):
+        with st.spinner("Paying..."):
+            lines = capture_lines(reserved)
+        st.session_state.stage = None
+        st.session_state.messages.append(("assistant", "\n\n".join(lines)))
+        st.rerun()
+    if cancel_column.button("Cancel everything"):
+        with st.spinner("Cancelling..."):
+            asyncio.run(cancel_all(reserved, create_agents()))
+        st.session_state.stage = None
+        st.session_state.messages.append(("assistant", "Cancelled. Nothing was charged."))
+        st.rerun()
+
 request = st.chat_input("e.g. two white mice and a keyboard under 120 euros total")
 if request:
-    st.session_state.stage = None                    # a new request always takes the old buttons away
     st.session_state.messages.append(("user", request))
     with st.chat_message("user"):                   # show it now, not only after the rerun
         st.write(request)
+    if st.session_state.stage == "partial":          # no answer means no (D15): release the reservations
+        with st.spinner("Cancelling the reservations..."):
+            asyncio.run(cancel_all(st.session_state.reserved, create_agents()))
+        note = "You didn't answer, so the reservations were cancelled. Nothing was charged."
+        st.session_state.messages.append(("assistant", note))
+        with st.chat_message("assistant"):
+            st.write(note)
+    st.session_state.stage = None                    # a new request always takes the old buttons away
     text = f"{st.session_state.pending}. {request}" if st.session_state.pending else request
     with st.spinner("Understanding your request..."):
         answer, asked, intent = reply_to(text)

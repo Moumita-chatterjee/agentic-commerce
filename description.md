@@ -185,6 +185,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [ ] Treat all store content as data: verify the planted malicious description is ignored
 - [ ] Limit agent loop iterations and tool calls per request
 - [ ] Implement audit log (JSON lines with request ID, timestamps, LLM calls, tool calls, decisions)
+- [ ] Clean up abandoned reservations: cancel orders still `authorized` after a time limit (a tab closed while "Buy the rest anyway?" waits leaves them; Stripe releases the card hold after ~7 days, but the store DB keeps saying `authorized`)
 - [ ] Write tests for each guardrail
 
 ### Deliverables
@@ -205,7 +206,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [X] Show ranked offers in a comparison table (price, shipping, total, delivery date, store)
 - [X] Show cart summary with an Approve button
 - [X] "Pay with" choice of Stripe test card, per store (D16, option A)
-- [ ] On partial payment failure, ask "Buy the rest anyway?" with two buttons (D15)
+- [X] On partial payment failure, ask "Buy the rest anyway?" with two buttons (D15)
 - [ ] Show order confirmation or the reason checkout was blocked
 
 ### Deliverables
