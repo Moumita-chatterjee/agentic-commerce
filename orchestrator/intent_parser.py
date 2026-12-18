@@ -10,7 +10,7 @@ from groq import BadRequestError, Groq
 from pydantic import ValidationError
 
 from common.schemas import ShoppingIntent
-from orchestrator.guardrails import SPENDING_CAP
+from orchestrator.guardrails import SPENDING_CAP, GuardrailError, check_llm_tool
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -114,8 +114,11 @@ def call_llm(messages: list[dict]) -> dict:
         tool_choice={"type": "function", "function": {"name": "record_intent"}},
         temperature=0,
     )
-    tool_call = response.choices[0].message.tool_calls[0]
-    return json.loads(tool_call.function.arguments)
+    tool_calls = response.choices[0].message.tool_calls
+    if not tool_calls:
+        raise GuardrailError("The LLM answered without calling record_intent.")
+    check_llm_tool(tool_calls[0].function.name)       # M6: the LLM may only record an intent, nothing else
+    return json.loads(tool_calls[0].function.arguments)
 
 
 def is_tool_use_failed(error: BadRequestError) -> bool:
@@ -152,7 +155,7 @@ def parse_intent(text: str, today: date | None = None) -> ShoppingIntent:
             if not is_tool_use_failed(error):
                 raise                                 # e.g. bad model name: retrying won't help
             last_error = error
-        except (json.JSONDecodeError, ValidationError) as error:
+        except (json.JSONDecodeError, ValidationError, GuardrailError) as error:
             last_error = error
 
         logger.warning("intent attempt %d failed: %s", attempt, last_error)

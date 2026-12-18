@@ -11,6 +11,12 @@ from stores.catalog_data import STORES
 STORES_DIR = Path(__file__).parent.parent / "stores"
 
 
+@pytest.fixture(autouse=True)
+def approval_secret(monkeypatch):
+    """Every test signs and checks approval tokens with the same known secret (D18)."""
+    monkeypatch.setenv("APPROVAL_SECRET", "test-approval-secret-0123456789abcdef")
+
+
 @pytest.fixture
 def store_dbs(tmp_path):
     """Temporary copies of the three store databases, with no carts or orders yet:

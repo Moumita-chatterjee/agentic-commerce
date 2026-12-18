@@ -1,6 +1,8 @@
 import asyncio
 import json
 import logging
+import os
+import secrets
 import sys
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -10,13 +12,19 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
 
 from common.schemas import Offer
+from orchestrator.guardrails import check_store_tool
 from stores.catalog_data import STORES
 
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent   # stores.server is found from here, whatever folder we start in
+# The approval signing secret (D18): from .env if set, else a fresh random one for this run.
+# It is handed to the store servers we start, so they can check the orchestrator's signatures.
+if len(os.getenv("APPROVAL_SECRET", "")) < 32:            # none (or too short): make a strong one
+    os.environ["APPROVAL_SECRET"] = secrets.token_hex(32)
 
 async def call_tool(session, name, arguments):
-    """Call one MCP tool and return its reply as a dictionary (or a list)."""
+    """Call one MCP tool and return its reply as a dictionary (or a list). Only allowlisted tools (M6)."""
+    check_store_tool(name)
     result = await session.call_tool(name, arguments)
     if result.is_error:
         return {"error": result.content[0].text}
@@ -42,9 +50,10 @@ class MerchantAgent:
     @asynccontextmanager
     async def open_session(self):
         """An initialized MCP session with this agent's store server; closed when the block ends."""
-        env = None                            # None = MCP's default, safe environment
+        env = {**get_default_environment(),                  # MCP's safe default, plus only what the store needs:
+               "APPROVAL_SECRET": os.environ["APPROVAL_SECRET"]}   # to check approval signatures (D18)
         if self.db_dir is not None:
-            env = {**get_default_environment(), "STORE_DB_DIR": str(self.db_dir)}
+            env["STORE_DB_DIR"] = str(self.db_dir)
         params = StdioServerParameters(command=sys.executable, args=["-m", "stores.server", self.store],
                                       env=env, cwd=PROJECT_ROOT)
         async with stdio_client(params) as (read, write):

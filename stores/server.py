@@ -17,6 +17,7 @@ import stripe
 from dotenv import load_dotenv
 from mcp.server.mcpserver import MCPServer
 
+from common.approval_tokens import approval_token_problem
 from stores.catalog_data import STORES
 from stores.seed import to_cents
 
@@ -284,6 +285,11 @@ def checkout(cart_id: str, approval_token: str, expected_total: str,
     total_cents = sum(line["unit_price_cents"] * line["quantity"] for line in lines) + cart["shipping_cents"]
     if total_cents != to_cents(Decimal(expected_total)):
         return {"error": f"Cart total {cents_to_price(total_cents)} EUR differs from the approved {expected_total} EUR"}
+    problem = approval_token_problem(approval_token, STORE_KEY,          # M6: only a signed approval for
+                                     [(line["product_id"], line["quantity"]) for line in lines],   # exactly
+                                     total_cents)                         # this cart and total may pay
+    if problem:
+        return {"error": problem}
 
     # PART B: reserve the money with Stripe (capture comes later, D15)
     try:

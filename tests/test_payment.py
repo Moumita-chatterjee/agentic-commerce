@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from common.schemas import Cart, Offer
-from orchestrator.approval import approve
+from orchestrator.approval import approve, offer_token
 from orchestrator.payment import authorize_all, cancel_all, capture_all
 
 
@@ -47,11 +47,12 @@ async def test_all_reserved():
     agents = [FakeAgent("a", {"A-101": {"order_id": "o-1", "status": "authorized"}}),
               FakeAgent("c", {"C-201": {"order_id": "o-2", "status": "authorized"}})]
 
-    reserved, failed = await authorize_all(CART, approve(CART), agents)
+    approval = approve(CART)
+    reserved, failed = await authorize_all(CART, approval, agents)
 
     assert reserved == [(MOUSE, "o-1"), (KEYBOARD, "o-2")]
     assert failed == []
-    assert agents[0].tokens == [CART.content_hash]          # the approved fingerprint is the token
+    assert agents[0].tokens == [offer_token(MOUSE, approval)]     # each store gets its own signed token
 
 
 @pytest.mark.anyio

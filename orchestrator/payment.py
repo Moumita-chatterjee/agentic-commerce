@@ -3,7 +3,7 @@
 import asyncio
 
 from common.schemas import Cart, Offer
-from orchestrator.approval import Approval
+from orchestrator.approval import Approval, offer_token
 from orchestrator.guardrails import spending_cap_problem
 
 
@@ -20,7 +20,7 @@ async def authorize_all(cart: Cart, approval: Approval, agents,
     payment_methods = payment_methods or {}
     by_store = {agent.store: agent for agent in agents}
     replies = await asyncio.gather(*(
-        by_store[offer.store].authorize(offer, approval.content_hash,
+        by_store[offer.store].authorize(offer, offer_token(offer, approval),
                                         payment_methods.get(offer.store, DEFAULT_CARD))
         for offer in cart.offers
     ))

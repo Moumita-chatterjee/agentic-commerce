@@ -10,7 +10,7 @@ import cli
 
 from agents.merchant_agent import MerchantAgent, call_tool
 from common.schemas import ShoppingIntent
-from orchestrator.approval import approve, recheck_cart
+from orchestrator.approval import approve, offer_token, recheck_cart
 from orchestrator.orchestrator import build_cart, find_offers
 from orchestrator.payment import authorize_all, capture_all
 from stores.catalog_data import STORES
@@ -85,10 +85,11 @@ def test_retry_after_lost_answer_does_not_charge_twice(store_dbs):
     assert mouse.store == "b"
     store_b = agent_for(agents, "b")
 
-    first = asyncio.run(store_b.authorize(mouse, approval.content_hash))
+    token = offer_token(mouse, approval)
+    first = asyncio.run(store_b.authorize(mouse, token))
     with sqlite3.connect(store_dbs / "store_b.db") as conn:
         conn.execute("DELETE FROM orders")                  # the answer was "lost": no order was saved
-    retry = asyncio.run(checkout_again(store_b, first["cart_id"], approval.content_hash, mouse.landed_cost))
+    retry = asyncio.run(checkout_again(store_b, first["cart_id"], token, mouse.landed_cost))
 
     assert retry["payment_intent_id"] == first["payment_intent_id"]      # Stripe gave back the SAME payment
 
@@ -110,7 +111,7 @@ def test_price_change_after_approval_is_blocked_twice(store_dbs):
     problems = asyncio.run(recheck_cart(cart, approval, agents))         # guard 1: the re-check
     assert len(problems) == 1 and "price" in problems[0]
 
-    reply = asyncio.run(agent_for(agents, "b").authorize(mouse, approval.content_hash))   # guard 2: the store
+    reply = asyncio.run(agent_for(agents, "b").authorize(mouse, offer_token(mouse, approval)))   # guard 2: the store
     assert "differs from the approved" in reply["error"]
     assert order_statuses(store_dbs, "b") == []
 

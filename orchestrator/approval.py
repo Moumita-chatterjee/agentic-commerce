@@ -1,9 +1,13 @@
 """Approval gate (M5): payment only for the exact cart the user approved."""
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
+from common.approval_tokens import sign_approval
 from common.schemas import Cart, Offer, StrictModel
+
+APPROVAL_TTL = timedelta(minutes=15)      # after this, the stores refuse the approval: approve again (D18)
 
 
 class Approval(StrictModel):
@@ -17,6 +21,14 @@ def approve(cart: Cart) -> Approval:
     """Record the user's yes for this cart as it is right now."""
     return Approval(cart_id=cart.cart_id, content_hash=cart.content_hash,
                     approved_at=datetime.now(timezone.utc))
+
+
+def offer_token(offer: Offer, approval: Approval) -> str:
+    """The signed token that lets this offer's store reserve exactly this offer (D18)."""
+    expires = int((approval.approved_at + APPROVAL_TTL).timestamp())
+    total_cents = int((offer.landed_cost * 100).quantize(Decimal("1")))
+    return sign_approval(offer.store, [(offer.product_id, offer.quantity)], total_cents,
+                         approval.content_hash, expires)
 
 
 def check_approval(approval: Approval | None, cart: Cart) -> list[str]:

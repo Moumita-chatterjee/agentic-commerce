@@ -6,6 +6,7 @@ import pytest
 from agents.merchant_agent import MerchantAgent, matches_attributes
 from common.schemas import Item, Offer, ShoppingIntent
 from stores.catalog_data import STORES
+from tests.helpers import token_for_offer
 
 
 @pytest.mark.parametrize("product_attributes, wanted, expected", [
@@ -100,7 +101,7 @@ async def black_mouse_offer_b():
 async def test_authorize_reserves_the_approved_total(store_dbs):
     offer = await black_mouse_offer_b()
 
-    reply = await MerchantAgent("b", db_dir=store_dbs).authorize(offer, "test-token")
+    reply = await MerchantAgent("b", db_dir=store_dbs).authorize(offer, token_for_offer(offer))
 
     assert reply["status"] == "authorized"
     assert reply["total"] == str(offer.landed_cost)
@@ -113,7 +114,7 @@ async def test_authorize_reserves_the_approved_total(store_dbs):
 async def test_authorize_declined_card_gives_error(store_dbs):
     offer = await black_mouse_offer_b()
 
-    reply = await MerchantAgent("b", db_dir=store_dbs).authorize(offer, "test-token", "pm_card_chargeDeclined")
+    reply = await MerchantAgent("b", db_dir=store_dbs).authorize(offer, token_for_offer(offer), "pm_card_chargeDeclined")
 
     assert "declined" in reply["error"]
 
@@ -122,7 +123,8 @@ async def test_authorize_declined_card_gives_error(store_dbs):
 @pytest.mark.anyio
 async def test_capture_after_authorize_pays(store_dbs):
     agent = MerchantAgent("b", db_dir=store_dbs)
-    order = await agent.authorize(await black_mouse_offer_b(), "test-token")
+    offer = await black_mouse_offer_b()
+    order = await agent.authorize(offer, token_for_offer(offer))
 
     reply = await agent.capture(order["order_id"])
 
@@ -133,7 +135,8 @@ async def test_capture_after_authorize_pays(store_dbs):
 @pytest.mark.anyio
 async def test_cancel_after_authorize_releases(store_dbs):
     agent = MerchantAgent("b", db_dir=store_dbs)
-    order = await agent.authorize(await black_mouse_offer_b(), "test-token")
+    offer = await black_mouse_offer_b()
+    order = await agent.authorize(offer, token_for_offer(offer))
 
     reply = await agent.cancel(order["order_id"])
 

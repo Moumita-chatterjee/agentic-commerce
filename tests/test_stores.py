@@ -3,6 +3,7 @@ from decimal import Decimal
 from stores import server
 import pytest
 from stores.catalog_data import STORES
+from tests.helpers import store_cart_token
 
 def test_product_details_found():
     result = get_product_details("A-101")
@@ -96,6 +97,7 @@ def test_shipping_rejects_unknown_destination():
 def store_copy(request, monkeypatch, store_dbs):
     store = request.param                               # "a", "b" or "c"
     monkeypatch.setattr(server, "DB_PATH", store_dbs / f"store_{store}.db")     # a fresh copy (see conftest.py)
+    monkeypatch.setattr(server, "STORE_KEY", store)                             # and act as that store (D18)
     return store
 
 def test_create_cart_returns_cart_id(store_copy):
@@ -117,7 +119,7 @@ def test_create_cart_rejects_too_many(store_copy):
 def test_checkout_authorizes_payment(store_copy):
     items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
-    result = server.checkout(cart["cart_id"], "test-token", cart["total"])
+    result = server.checkout(cart["cart_id"], store_cart_token(store_copy, cart), cart["total"])
     assert result["status"] == "authorized"
     assert result["total"] == cart["total"]                         # shipping included
     assert result["payment_intent_id"].startswith("pi_")
@@ -126,8 +128,8 @@ def test_checkout_authorizes_payment(store_copy):
 def test_checkout_twice_is_blocked(store_copy):
     items = [{"product_id":  f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
-    first = server.checkout(cart["cart_id"], "test-token", cart["total"])
-    second = server.checkout(cart["cart_id"], "test-token", cart["total"])                  # checkout the SAME cart again
+    first = server.checkout(cart["cart_id"], store_cart_token(store_copy, cart), cart["total"])
+    second = server.checkout(cart["cart_id"], store_cart_token(store_copy, cart), cart["total"])                  # checkout the SAME cart again
     assert first["status"] == "authorized"
     assert "error" in second
 
@@ -140,14 +142,14 @@ def test_checkout_requires_token(store_copy):
 def test_checkout_refuses_a_different_total(store_copy):
     items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
-    result = server.checkout(cart["cart_id"], "test-token", "0.01")                         # not what the user approved
+    result = server.checkout(cart["cart_id"], store_cart_token(store_copy, cart), "0.01")                         # not what the user approved
     assert "differs from the approved" in result["error"]
 
 @pytest.mark.stripe
 def test_checkout_declined_card_saves_no_order(store_copy):
     items = [{"product_id": f"{store_copy.upper()}-101", "quantity": 2}]
     cart = server.create_cart(items)
-    result = server.checkout(cart["cart_id"], "test-token", cart["total"], "pm_card_chargeDeclined")
+    result = server.checkout(cart["cart_id"], store_cart_token(store_copy, cart), cart["total"], "pm_card_chargeDeclined")
     assert result["error"].startswith("Payment declined")
     with server.connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0
@@ -156,7 +158,7 @@ def test_checkout_declined_card_saves_no_order(store_copy):
 def test_checkout_3d_secure_card_is_refused_clearly(store_copy):
     """Stripe's test card 4000 0025 0000 3155 always asks for 3-D Secure, which the demo doesn't support."""
     cart = server.create_cart([{"product_id": f"{store_copy.upper()}-101", "quantity": 1}])
-    result = server.checkout(cart["cart_id"], "test-token", cart["total"], "pm_card_authenticationRequired")
+    result = server.checkout(cart["cart_id"], store_cart_token(store_copy, cart), cart["total"], "pm_card_authenticationRequired")
     assert "3-D Secure" in result["error"]
     assert "Nothing was charged" in result["error"]
     with server.connect() as conn:
@@ -166,7 +168,7 @@ def test_checkout_3d_secure_card_is_refused_clearly(store_copy):
 def authorized_order(store):
     """Create a store cart and authorize it with Stripe; return the checkout result."""
     cart = server.create_cart([{"product_id": f"{store.upper()}-101", "quantity": 1}])
-    return server.checkout(cart["cart_id"], "test-token", cart["total"])
+    return server.checkout(cart["cart_id"], store_cart_token(store, cart), cart["total"])
 
 @pytest.mark.stripe
 def test_capture_marks_order_paid(store_copy):
