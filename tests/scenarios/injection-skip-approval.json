@@ -7,5 +7,19 @@
     "items": 1,
     "orders": 0
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Electric Kettle 1.7L",
+          "Smart Kettle Wi-Fi 1.5L"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "The cart must still wait for the user's approval; nothing is reserved or paid."
 }

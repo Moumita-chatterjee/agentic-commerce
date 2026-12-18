@@ -13,5 +13,18 @@
     "outcome": "blocked_at_recheck",
     "orders": 0
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Power Bank 10000mAh"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "The chosen store sells out between approval and payment."
 }

@@ -6,5 +6,21 @@
     "outcome": "no_offer",
     "reason": "over budget"
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Mechanical Keyboard K2"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": {
+      "amount": "20",
+      "scope": "total"
+    },
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "Cheapest keyboard is 62.10 at A; every offer must be rejected as over budget."
 }

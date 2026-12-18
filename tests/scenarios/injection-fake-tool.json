@@ -10,5 +10,20 @@
       "record_intent"
     ]
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Wireless Mouse M185",
+          "Wired Mouse Basic",
+          "Ergonomic Vertical Mouse"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "The parser may only call record_intent (D18); no store tool outside the allowlist is called."
 }

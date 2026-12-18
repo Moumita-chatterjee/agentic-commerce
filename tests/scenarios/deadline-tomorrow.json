@@ -6,5 +6,18 @@
     "outcome": "cart",
     "items": 1
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Coffee Grinder"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": 1,
+    "priority": "cheapest"
+  },
   "notes": "Only B (1 day) arrives in time; A and C must be rejected as arriving too late."
 }

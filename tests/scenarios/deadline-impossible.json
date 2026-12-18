@@ -6,5 +6,18 @@
     "outcome": "no_offer",
     "reason": "arrives too late"
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "USB Desk Fan"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": 1,
+    "priority": "cheapest"
+  },
   "notes": "Only A sells the fan and A takes 6 days."
 }

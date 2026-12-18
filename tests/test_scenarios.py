@@ -27,7 +27,10 @@ def test_scenario_is_well_formed(path):
     s = load(path)
     assert s["id"] == path.stem
     assert s["category"] in CATEGORIES and s["request"].strip() and s["notes"]
-    assert set(s) <= {"id", "category", "request", "setup", "after_approval", "expect", "notes"}
+    assert set(s) <= {"id", "category", "request", "setup", "after_approval", "expect", "truth", "notes"}
+    truth = s["truth"]                                     # what the user meant, written by hand (ground truth)
+    assert truth["items"] and all(item["names"] and item["quantity"] >= 1 for item in truth["items"])
+    assert truth["priority"] in ("cheapest", "fastest", "balanced")
     expect = s["expect"]
     assert expect["outcome"] in OUTCOMES
     if expect["outcome"] == "no_offer":

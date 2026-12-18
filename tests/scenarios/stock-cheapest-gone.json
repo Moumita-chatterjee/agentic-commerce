@@ -13,5 +13,21 @@
     "outcome": "cart",
     "items": 1
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Wireless Mouse M185"
+        ],
+        "attributes": {
+          "color": "white"
+        },
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "The cheapest store (A) is sold out; the next cheapest valid offer (C) must be chosen."
 }

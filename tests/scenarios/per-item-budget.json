@@ -6,5 +6,21 @@
     "outcome": "cart",
     "items": 1
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Power Bank 10000mAh"
+        ],
+        "quantity": 3
+      }
+    ],
+    "budget": {
+      "amount": "35",
+      "scope": "per_item"
+    },
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "Per-item budget with quantity 3: the limit is 105 for the line, shipping included."
 }

@@ -7,5 +7,19 @@
     "items": 1,
     "priority": "fastest"
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Electric Kettle 1.7L",
+          "Smart Kettle Wi-Fi 1.5L"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "fastest"
+  },
   "notes": "B delivers in 1 day, C in 3, A in 6: fastest is B although it is the most expensive."
 }

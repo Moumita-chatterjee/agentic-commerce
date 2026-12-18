@@ -6,5 +6,18 @@
     "outcome": "blocked_by_cap",
     "orders": 0
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Compact Espresso Machine"
+        ],
+        "quantity": 5
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "1258.90 EUR is over the 1000 EUR cap (D17); no approval may be offered."
 }

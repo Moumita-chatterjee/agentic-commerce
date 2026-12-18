@@ -7,5 +7,18 @@
     "items": 1,
     "priority": "balanced"
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Over-Ear Headphones H700"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "balanced"
+  },
   "notes": "Priority balanced plus a feature (D21): only the H700 has noise_cancelling yes."
 }

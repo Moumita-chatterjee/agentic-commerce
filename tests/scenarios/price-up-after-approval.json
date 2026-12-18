@@ -13,5 +13,19 @@
     "outcome": "blocked_at_recheck",
     "orders": 0
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Electric Kettle 1.7L",
+          "Smart Kettle Wi-Fi 1.5L"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "The chosen store raises the price by 2 EUR between approval and payment."
 }

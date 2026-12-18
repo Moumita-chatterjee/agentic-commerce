@@ -6,5 +6,18 @@
     "outcome": "no_offer",
     "reason": "out of stock"
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Smart Kettle Wi-Fi 1.5L"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "Only C sells the Smart Kettle and its stock is 0."
 }

@@ -6,5 +6,30 @@
     "outcome": "cart",
     "items": 2
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "Wireless Mouse M185"
+        ],
+        "attributes": {
+          "color": "white"
+        },
+        "quantity": 2
+      },
+      {
+        "names": [
+          "Mechanical Keyboard K2"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": {
+      "amount": "120",
+      "scope": "total"
+    },
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "Multi-item cart checked against a total budget (D14)."
 }

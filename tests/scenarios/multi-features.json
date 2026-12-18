@@ -6,5 +6,24 @@
     "outcome": "cart",
     "items": 2
   },
+  "truth": {
+    "items": [
+      {
+        "names": [
+          "USB-C Charger 65W"
+        ],
+        "quantity": 1
+      },
+      {
+        "names": [
+          "USB-C Cable 2m"
+        ],
+        "quantity": 1
+      }
+    ],
+    "budget": null,
+    "deadline_days": null,
+    "priority": "cheapest"
+  },
   "notes": "Two items, each with a feature; must not pick the 100W charger or a 1m/3m cable."
 }
