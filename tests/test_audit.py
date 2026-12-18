@@ -113,3 +113,24 @@ async def test_tool_calls_and_tool_limit_are_logged(audit_log):
     assert [(line["event"], line.get("tool")) for line in lines] == [
         ("tool_call", "search_products"), ("tool_call", "check_inventory"), ("guardrail", "get_shipping_quote")]
     assert lines[-1]["rule"] == "tool_call_limit"
+
+
+def test_cart_over_the_cap_is_logged_before_any_approval(audit_log):
+    """The early refusal (no Approve button) leaves a guardrail event and a cart decision in the log."""
+    from orchestrator.approval import approval_blockers
+    new_request()
+    cart = Cart(offers=[make_offer("b", "B-205", "249.00", quantity=5)])
+
+    blockers = approval_blockers(cart, budget=None)
+
+    assert len(blockers) == 1 and "spending cap" in blockers[0]
+    guardrail, decision = events(audit_log)
+    assert (guardrail["event"], guardrail["rule"], guardrail["stage"]) == ("guardrail", "spending_cap", "cart")
+    assert (decision["kind"], decision["approvable"]) == ("cart", False)
+
+
+def test_cart_within_budget_and_cap_is_approvable_and_logged(audit_log):
+    from orchestrator.approval import approval_blockers
+    cart = Cart(offers=[make_offer("b", "B-101", "18.00")])
+    assert approval_blockers(cart, budget=None) == []
+    assert events(audit_log)[0]["approvable"] is True

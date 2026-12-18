@@ -5,8 +5,10 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from common.approval_tokens import sign_approval
-from common.schemas import Cart, Offer, StrictModel
+from common.schemas import Budget, Cart, Offer, StrictModel
 from orchestrator.audit import audit
+from orchestrator.constraints import cart_within_budget
+from orchestrator.guardrails import spending_cap_problem
 
 APPROVAL_TTL = timedelta(minutes=15)      # after this, the stores refuse the approval: approve again (D18)
 
@@ -16,6 +18,21 @@ class Approval(StrictModel):
     cart_id: str
     content_hash: str
     approved_at: datetime
+
+
+def approval_blockers(cart: Cart, budget: Budget | None) -> list[str]:
+    """Why this cart can't be offered for approval (total budget, spending cap); empty means it can.
+    The CLI and the web UI both ask this once per cart, and the answer is logged (M6)."""
+    blockers = []
+    if not cart_within_budget(cart.offers, budget):
+        blockers.append(f"The total {cart.total} EUR is over your {budget.amount} EUR total budget.")
+    cap = spending_cap_problem(cart.total)
+    if cap:
+        audit("guardrail", rule="spending_cap", stage="cart", cart_id=cart.cart_id, total=cart.total)
+        blockers.append(cap)
+    audit("decision", kind="cart", cart_id=cart.cart_id, total=cart.total, approvable=not blockers,
+          blockers=blockers, offers=[f"{offer.store}:{offer.product_id}x{offer.quantity}" for offer in cart.offers])
+    return blockers
 
 
 def approve(cart: Cart) -> Approval:

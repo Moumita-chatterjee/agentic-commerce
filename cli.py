@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from agents.merchant_agent import create_agents
 from common.labels import offer_label
-from orchestrator.approval import approve, recheck_cart
+from orchestrator.approval import approval_blockers, approve, recheck_cart
 from orchestrator.audit import audit, new_request
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
@@ -57,11 +57,9 @@ def show_cart(cart, budget):
 
 def ask_approval(cart, budget):
     """Ask the user; only an explicit yes approves. Returns an Approval or None."""
-    if not cart_within_budget(cart.offers, budget):
-        print("\nThis cart is over your budget, so it can't be approved.")
-        return None
-    if spending_cap_problem(cart.total):
-        print("\nThis cart is over the spending cap, so it can't be approved.")
+    blockers = approval_blockers(cart, budget)
+    if blockers:
+        print("\nThis cart can't be approved: " + " ".join(blockers))
         return None
     if not ask_yes(f"\nApprove this cart for {cart.total} EUR? [y/N] "):
         print("Not approved. Nothing was bought.")

@@ -14,7 +14,7 @@ import streamlit as st
 
 from agents.merchant_agent import create_agents
 from common.labels import markdown_safe, offer_label as plain_offer_label
-from orchestrator.approval import approve, recheck_cart
+from orchestrator.approval import approval_blockers, approve, recheck_cart
 from orchestrator.audit import audit, new_request, use_request
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
@@ -112,13 +112,13 @@ def cart_summary(cart, budget):
     lines += ["", f"**Total: {cart.total} EUR**"]
     cap = spending_cap_problem(cart.total)
     if cap:
-        lines.append(color("red", f"✗ {cap} This cart can't be approved."))
+        lines += ["", color("red", f"✗ {cap} This cart can't be approved.")]     # blank line: its own paragraph
     if budget is not None and budget.scope != "per_item":
         if cart_within_budget(cart.offers, budget):
-            lines.append(color("green", f"✓ within your {budget.amount} EUR total budget"))
+            lines += ["", color("green", f"✓ within your {budget.amount} EUR total budget")]
         else:
-            lines.append(color("red", f"✗ over your {budget.amount} EUR total budget by "
-                                      f"{cart.total - budget.amount} EUR. This cart can't be approved."))
+            lines += ["", color("red", f"✗ over your {budget.amount} EUR total budget by "
+                                       f"{cart.total - budget.amount} EUR. This cart can't be approved.")]
     return "\n".join(lines)
 
 
@@ -330,6 +330,6 @@ if request:
         if cart:
             st.session_state.cart = cart
             st.session_state.messages.append(("assistant", cart_summary(cart, intent.budget)))
-            if cart_within_budget(cart.offers, intent.budget) and not spending_cap_problem(cart.total):
+            if not approval_blockers(cart, intent.budget):          # budget and spending cap; logged (M6)
                 st.session_state.stage = "cart"
     st.rerun()
