@@ -268,6 +268,10 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [ ] Price change caught at approval
 - [ ] Record a backup demo video
 - [ ] Final cleanup: remove dead code, confirm fresh-clone setup works
+- [ ] Docker: one container for the web UI and the three stores (they run as its subprocesses over stdio)
+  - [ ] `Dockerfile` (Python 3.12 slim, pinned requirements, store databases seeded at build time) and `.dockerignore` (no `.env`, `.venv`, databases or `logs/`)
+  - [ ] Keys only at run time (`--env-file .env`), `logs/` mounted as a volume so the audit log survives restarts
+  - [ ] Optional `docker-compose.yml`; README section "Run with Docker"
 
 ### Deliverables
 - Final report, `README.md`, demo video, tagged release in Git
