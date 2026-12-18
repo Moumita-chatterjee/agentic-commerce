@@ -207,13 +207,13 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [X] Show cart summary with an Approve button
 - [X] "Pay with" choice of Stripe test card, per store (D16, option A)
 - [X] On partial payment failure, ask "Buy the rest anyway?" with two buttons (D15)
-- [ ] Show order confirmation or the reason checkout was blocked
+- [X] Show order confirmation or the reason checkout was blocked
 
 ### Deliverables
 - `ui/app.py`
 
 ### Done when
-- [ ] The full flow (request → recommendation → approval → sandbox payment) works in the browser
+- [X] The full flow (request → recommendation → approval → sandbox payment) works in the browser
 
 ---
 

@@ -97,14 +97,21 @@ def reserved_total(reserved):
     return sum((offer.landed_cost for offer, _ in reserved), Decimal("0"))
 
 
-def capture_lines(reserved):
-    """Capture every reservation; one line per offer."""
-    lines = []
-    for offer, reply in asyncio.run(capture_all(reserved, create_agents())):
-        if "error" in reply:
-            lines.append(f"✗ {offer_label(offer)}: {reply['error']} (not charged)")
-        else:
-            lines.append(f"✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR paid")
+def confirmation(reserved):
+    """Capture every reservation, then the final message: what was paid, the total and each order id."""
+    results = asyncio.run(capture_all(reserved, create_agents()))
+    paid = [(offer, reply) for offer, reply in results if "error" not in reply]
+    not_paid = [(offer, reply["error"]) for offer, reply in results if "error" in reply]
+    if not paid:
+        return (["### ❌ Payment failed"] + [f"✗ {offer_label(offer)}: {error}" for offer, error in not_paid]
+                + ["Nothing was charged."])
+    total_paid = sum((Decimal(reply["total"]) for _, reply in paid), Decimal("0"))   # what the stores charged
+    rows = "\n".join(f"| {offer_label(offer)} | {offer.store.upper()} | {reply['total']} EUR | `{reply['order_id']}` |"
+                     for offer, reply in paid)
+    lines = ["### ✅ Order complete" if not not_paid else "### ⚠️ Order partly complete",
+             "| Product | Store | Paid | Order ID |\n|---|---|---|---|\n" + rows,
+             f"**Total paid: {total_paid} EUR**"]
+    lines += [f"✗ {offer_label(offer)}: {error} (not charged)" for offer, error in not_paid]
     return lines
 
 
@@ -114,19 +121,20 @@ def pay(cart, approval, payment_methods):
     agents = create_agents()
     problems = asyncio.run(recheck_cart(cart, approval, agents))
     if problems:
-        return [f"✗ {problem}" for problem in problems] + ["Payment blocked: please search again."], None
+        return (["### ⛔ Payment blocked"] + [f"✗ {problem}" for problem in problems]
+                + ["Nothing was charged. Please search again."], None)
     lines = ["✓ Nothing changed since you approved."]
     reserved, failed = asyncio.run(authorize_all(cart, approval, agents, payment_methods))
     lines += [f"✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR reserved"
               for offer, _ in reserved]
     lines += [f"✗ {offer_label(offer)} [store {offer.store.upper()}]  {reason}" for offer, reason in failed]
     if not reserved:
-        return lines + ["Payment failed. Nothing was charged."], None
+        return lines + ["### ❌ Payment failed", "Nothing was charged."], None
     if failed:                                    # some failed: the user decides (D15)
         question = (f"**Not every store could be paid. "
                     f"Buy the rest anyway for {reserved_total(reserved)} EUR?**")
         return lines + [question], reserved
-    return lines + capture_lines(reserved), None
+    return lines + confirmation(reserved), None
 
 
 st.set_page_config(page_title="Agentic Commerce", page_icon="🛒")
@@ -173,7 +181,7 @@ if st.session_state.stage == "approved":             # drawn only between Approv
         st.rerun()
     if cancel_column.button("Cancel"):
         st.session_state.stage = None
-        st.session_state.messages.append(("assistant", "Cancelled. Nothing was bought."))
+        st.session_state.messages.append(("assistant", "### Cancelled\n\nNothing was charged."))
         st.rerun()
 
 if st.session_state.stage == "partial":              # some stores failed: buy the rest, or cancel (D15)
@@ -181,7 +189,7 @@ if st.session_state.stage == "partial":              # some stores failed: buy t
     buy_column, cancel_column = st.columns(2)
     if buy_column.button(f"Buy the rest for {reserved_total(reserved)} EUR", type="primary"):
         with st.spinner("Paying..."):
-            lines = capture_lines(reserved)
+            lines = confirmation(reserved)
         st.session_state.stage = None
         st.session_state.messages.append(("assistant", "\n\n".join(lines)))
         st.rerun()
@@ -189,7 +197,13 @@ if st.session_state.stage == "partial":              # some stores failed: buy t
         with st.spinner("Cancelling..."):
             asyncio.run(cancel_all(reserved, create_agents()))
         st.session_state.stage = None
-        st.session_state.messages.append(("assistant", "Cancelled. Nothing was charged."))
+        st.session_state.messages.append(("assistant", "### Cancelled\n\nNothing was charged."))
+        st.rerun()
+
+if st.session_state.stage is None and st.session_state.messages:   # nothing waiting: safe to wipe
+    if st.button("Start a new request"):
+        for key in list(st.session_state):           # forget everything: chat, cart, approval, card choices
+            del st.session_state[key]
         st.rerun()
 
 request = st.chat_input("e.g. two white mice and a keyboard under 120 euros total")
