@@ -46,7 +46,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
   - [X] `ShoppingIntent` (items, budget, deadline, deadline_phrase, priority, missing_info)
   - [X] `Offer` (store, product_id, name, unit_price, quantity, shipping, tax, landed_cost, delivery_date, in_stock)
 - [X] Create `DECISIONS.md` to log design choices and reasons
-- [ ] Skim MCP docs (concepts + Python SDK quickstart)
+- [X] Skim MCP docs (concepts + Python SDK quickstart)
 
 ### Deliverables
 - Repo skeleton, `common/schemas.py`, `DECISIONS.md`

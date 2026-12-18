@@ -1,8 +1,8 @@
-mcp>=2,<3
-pydantic
-anthropic
-groq
-stripe
-streamlit
-pytest
-python-dotenv
+# Exact versions the project was built and tested with (Python 3.12). D1, D4 (mcp 2.x), D12 (Groq).
+mcp==2.3.0
+pydantic==2.14.4
+groq==1.7.0
+stripe==17.1.0
+streamlit==1.68.0
+pytest==9.2.0
+python-dotenv==1.2.4
