@@ -204,7 +204,7 @@ A multi-agent shopping system in which an **Orchestrator Agent** coordinates spe
 - [X] Show clarifying questions when information is missing
 - [X] Show ranked offers in a comparison table (price, shipping, total, delivery date, store)
 - [X] Show cart summary with an Approve button
-- [ ] "Pay with" choice of Stripe test card, per store (D16, option A)
+- [X] "Pay with" choice of Stripe test card, per store (D16, option A)
 - [ ] On partial payment failure, ask "Buy the rest anyway?" with two buttons (D15)
 - [ ] Show order confirmation or the reason checkout was blocked
 

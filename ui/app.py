@@ -10,13 +10,16 @@ import streamlit as st
 
 from agents.merchant_agent import create_agents
 from common.labels import offer_label
-from orchestrator.approval import approve
+from orchestrator.approval import approve, recheck_cart
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
 from orchestrator.orchestrator import build_cart, explain_no_offers, find_offers
+from orchestrator.payment import authorize_all, cancel_all, capture_all
 
 TOP_N = 3                 # how many offers to show per item (same as the CLI)
+CARDS = {"Visa (succeeds)": "pm_card_visa",                 # Stripe test cards (D16, option A)
+         "Declined card (always fails)": "pm_card_chargeDeclined"}
 
 
 def bullet_list(lines):
@@ -89,6 +92,30 @@ def cart_summary(cart, budget):
     return "\n".join(lines)
 
 
+def pay(cart, approval, payment_methods):
+    """Re-check, reserve, then capture (D15). Returns the lines to show; draws nothing while it works."""
+    agents = create_agents()
+    problems = asyncio.run(recheck_cart(cart, approval, agents))
+    if problems:
+        return [f"✗ {problem}" for problem in problems] + ["Payment blocked: please search again."]
+    lines = ["✓ Nothing changed since you approved."]
+    reserved, failed = asyncio.run(authorize_all(cart, approval, agents, payment_methods))
+    lines += [f"✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR reserved"
+              for offer, _ in reserved]
+    lines += [f"✗ {offer_label(offer)} [store {offer.store.upper()}]  {reason}" for offer, reason in failed]
+    if not reserved:
+        return lines + ["Payment failed. Nothing was charged."]
+    if failed:                                    # step 6 will ask; until then, the safe default: no
+        asyncio.run(cancel_all(reserved, agents))
+        return lines + ["Not every store could be paid, so everything was cancelled. Nothing was charged."]
+    for offer, reply in asyncio.run(capture_all(reserved, agents)):
+        if "error" in reply:
+            lines.append(f"✗ {offer_label(offer)}: {reply['error']} (not charged)")
+        else:
+            lines.append(f"✓ {offer_label(offer)} [store {offer.store.upper()}]  {offer.landed_cost} EUR paid")
+    return lines
+
+
 st.set_page_config(page_title="Agentic Commerce", page_icon="🛒")
 st.title("🛒 Agentic Commerce")
 st.caption("Tell me what you need. I compare three stores, you approve, then I pay (Stripe test mode).")
@@ -98,7 +125,7 @@ if "messages" not in st.session_state:
 if "pending" not in st.session_state:
     st.session_state.pending = None                  # a request still waiting for the user's answer
 if "stage" not in st.session_state:
-    st.session_state.stage = None                    # None, "cart" (waiting for approval) or "approved"
+    st.session_state.stage = None                    # None, "cart" (waiting for approval) or "approved" (choose card, pay)
 
 for role, text in st.session_state.messages:         # redraw the whole chat on every rerun
     with st.chat_message(role):
@@ -114,6 +141,25 @@ if st.session_state.stage == "cart":                 # drawn only while a cart w
     if cancel_column.button("Not now"):
         st.session_state.stage = None
         st.session_state.messages.append(("assistant", "Not approved. Nothing was bought."))
+        st.rerun()
+
+if st.session_state.stage == "approved":             # drawn only between Approve and Pay
+    cart = st.session_state.cart
+    st.write("**Pay with** (Stripe test cards)")
+    stores = list(dict.fromkeys(offer.store for offer in cart.offers))   # each store once, in cart order
+    choices = {store: st.selectbox(f"Store {store.upper()}", list(CARDS), key=f"card_{store}")
+               for store in stores}
+    pay_column, cancel_column = st.columns(2)
+    if pay_column.button(f"Pay {cart.total} EUR", type="primary"):
+        payment_methods = {store: CARDS[label] for store, label in choices.items()}
+        with st.spinner("Re-checking with the stores and paying..."):
+            lines = pay(cart, st.session_state.approval, payment_methods)
+        st.session_state.stage = None
+        st.session_state.messages.append(("assistant", "\n\n".join(lines)))
+        st.rerun()
+    if cancel_column.button("Cancel"):
+        st.session_state.stage = None
+        st.session_state.messages.append(("assistant", "Cancelled. Nothing was bought."))
         st.rerun()
 
 request = st.chat_input("e.g. two white mice and a keyboard under 120 euros total")
