@@ -152,6 +152,16 @@ def test_checkout_declined_card_saves_no_order(store_copy):
     with server.connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0
 
+@pytest.mark.stripe
+def test_checkout_3d_secure_card_is_refused_clearly(store_copy):
+    """Stripe's test card 4000 0025 0000 3155 always asks for 3-D Secure, which the demo doesn't support."""
+    cart = server.create_cart([{"product_id": f"{store_copy.upper()}-101", "quantity": 1}])
+    result = server.checkout(cart["cart_id"], "test-token", cart["total"], "pm_card_authenticationRequired")
+    assert "3-D Secure" in result["error"]
+    assert "Nothing was charged" in result["error"]
+    with server.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0
+
 
 def authorized_order(store):
     """Create a store cart and authorize it with Stripe; return the checkout result."""

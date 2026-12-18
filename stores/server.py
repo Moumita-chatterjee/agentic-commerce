@@ -302,6 +302,13 @@ def checkout(cart_id: str, approval_token: str, expected_total: str,
         return {"error": f"Payment declined: {error.user_message}"}
     except (stripe.StripeError, RuntimeError) as error:
         return {"error": f"Payment failed: {error}"}
+    if intent.status == "requires_action":                 # the bank wants 3-D Secure: not supported here
+        try:
+            stripe.PaymentIntent.cancel(intent.id, api_key=stripe_key())   # don't leave it half-open
+        except stripe.StripeError:
+            pass                                           # it expires by itself; nothing was reserved
+        return {"error": "This card needs extra authentication (3-D Secure), which this demo "
+                         "doesn't support. Nothing was charged."}
     if intent.status != "requires_capture":
         return {"error": f"Payment not authorized (status {intent.status})"}
 

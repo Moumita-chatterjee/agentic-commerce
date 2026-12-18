@@ -20,10 +20,14 @@ from orchestrator.explainer import explain_top_offers
 from orchestrator.intent_parser import IntentParseError, IntentRejected, NeedsClarification, parse_intent
 from orchestrator.orchestrator import build_cart, explain_no_offers, find_offers
 from orchestrator.payment import authorize_all, cancel_all, capture_all
+from ui.card_form import card_form
 
 TOP_N = 3                 # how many offers to show per item (same as the CLI)
 CARDS = {"Visa (succeeds)": "pm_card_visa",                 # Stripe test cards (D16, option A)
          "Declined card (always fails)": "pm_card_chargeDeclined"}
+PAY_WITH = ["Enter card details", "Demo test cards per store"]
+TEST_CARDS_HELP = ("Stripe test mode: 4242 4242 4242 4242 succeeds, 4000 0000 0000 0002 is declined, "
+                   "4000 0025 0000 3155 needs 3-D Secure. Any future date, any CVC.")
 STORE_COLORS = {"a": "violet", "b": "blue", "c": "orange"}   # one colour per store, used everywhere
 
 
@@ -233,20 +237,28 @@ if st.session_state.stage == "cart":                 # drawn only while a cart w
 
 if st.session_state.stage == "approved":             # drawn only between Approve and Pay
     cart = st.session_state.cart
-    st.write("**Pay with** (Stripe test cards)")
     stores = list(dict.fromkeys(offer.store for offer in cart.offers))   # each store once, in cart order
-    choices = {store: st.selectbox(f"Store {store.upper()}", list(CARDS), key=f"card_{store}")
-               for store in stores}
-    pay_column, cancel_column = st.columns(2)
-    if pay_column.button(f"Pay {cart.total} EUR", type="primary"):
-        payment_methods = {store: CARDS[label] for store, label in choices.items()}
+    method = st.radio("**Pay with**", PAY_WITH, horizontal=True)
+    payment_methods = None
+    if method == PAY_WITH[0]:                                       # the card form (D16, option B)
+        st.caption(TEST_CARDS_HELP)
+        tokens = card_form(stores, f"Pay {cart.total} EUR")
+        # never trust the browser blindly: exactly one pm_ token per store in the cart
+        if tokens and set(tokens) == set(stores) and all(str(t).startswith("pm_") for t in tokens.values()):
+            payment_methods = tokens
+    else:                                                           # the demo test cards (D16, option A)
+        choices = {store: st.selectbox(f"Store {store.upper()}", list(CARDS), key=f"card_{store}")
+                   for store in stores}
+        if st.button(f"Pay {cart.total} EUR", type="primary"):
+            payment_methods = {store: CARDS[label] for store, label in choices.items()}
+    if payment_methods:                                             # either way: the same re-check, reserve, capture
         with st.spinner("Re-checking with the stores and paying..."):
             lines, waiting = pay(cart, st.session_state.approval, payment_methods)
         st.session_state.reserved = waiting
         st.session_state.stage = "partial" if waiting else None
         st.session_state.messages.append(("assistant", "\n\n".join(lines)))
         st.rerun()
-    if cancel_column.button("Cancel"):
+    if st.button("Cancel"):
         st.session_state.stage = None
         st.session_state.messages.append(("assistant", "### :gray[Cancelled]\n\nNothing was charged."))
         st.rerun()
