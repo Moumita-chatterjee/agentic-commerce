@@ -4,6 +4,7 @@ import logging
 import os
 import secrets
 import sys
+import time
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
@@ -12,6 +13,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
 
 from common.schemas import Offer
+from orchestrator.audit import audit, redact
 from orchestrator.guardrails import (MAX_PRODUCTS_PER_SEARCH, MAX_TOOL_CALLS_PER_AGENT, GuardrailError,
                                      check_store_tool)
 from stores.catalog_data import STORES
@@ -53,9 +55,20 @@ class MerchantAgent:
     async def _call(self, session, name, arguments):
         """call_tool, counted against this agent's tool-call budget (M6)."""
         if self.tool_calls >= self.max_tool_calls:
+            audit("guardrail", rule="tool_call_limit", store=self.store, tool=name, limit=self.max_tool_calls)
             raise GuardrailError(f"Store {self.store.upper()}: tool-call limit of {self.max_tool_calls} reached.")
         self.tool_calls += 1
-        return await call_tool(session, name, arguments)
+        started = time.monotonic()
+        try:
+            reply = await call_tool(session, name, arguments)
+        except Exception as error:
+            audit("tool_call", store=self.store, tool=name, arguments=redact(arguments), ok=False,
+                  error=type(error).__name__, ms=round((time.monotonic() - started) * 1000))
+            raise
+        error = reply.get("error") if isinstance(reply, dict) else None
+        audit("tool_call", store=self.store, tool=name, arguments=redact(arguments), ok=error is None,
+              error=error, ms=round((time.monotonic() - started) * 1000))
+        return reply
 
     @asynccontextmanager
     async def open_session(self):

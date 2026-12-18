@@ -4,6 +4,7 @@ import asyncio
 
 from common.schemas import Cart, Offer
 from orchestrator.approval import Approval, offer_token
+from orchestrator.audit import audit
 from orchestrator.guardrails import spending_cap_problem
 
 
@@ -16,6 +17,7 @@ async def authorize_all(cart: Cart, approval: Approval, agents,
     payment_methods maps a store to a Stripe test card; any other store uses DEFAULT_CARD."""
     problem = spending_cap_problem(cart.total)
     if problem:                                   # the hard gate (M6): no store is even asked
+        audit("guardrail", rule="spending_cap", cart_id=cart.cart_id, total=cart.total)
         return [], [(offer, problem) for offer in cart.offers]
     payment_methods = payment_methods or {}
     by_store = {agent.store: agent for agent in agents}
@@ -30,6 +32,9 @@ async def authorize_all(cart: Cart, approval: Approval, agents,
             failed.append((offer, reply["error"]))
         else:
             reserved.append((offer, reply["order_id"]))
+    audit("decision", kind="authorize", cart_id=cart.cart_id,
+          reserved=[{"store": offer.store, "order_id": order_id} for offer, order_id in reserved],
+          failed=[{"store": offer.store, "reason": reason} for offer, reason in failed])
     return reserved, failed
 
 
@@ -49,4 +54,8 @@ async def _finish_all(reserved, agents, action):
     replies = await asyncio.gather(
         *(getattr(by_store[offer.store], action)(order_id) for offer, order_id in reserved)
     )
-    return [(offer, reply) for (offer, _), reply in zip(reserved, replies)]
+    results = [(offer, reply) for (offer, _), reply in zip(reserved, replies)]
+    audit("decision", kind=action, results=[{"store": offer.store, "order_id": order_id, "ok": "error" not in reply,
+                                             "error": reply.get("error")}
+                                            for (offer, order_id), reply in zip(reserved, replies)])
+    return results

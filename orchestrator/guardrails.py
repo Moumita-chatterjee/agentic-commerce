@@ -6,6 +6,8 @@ These checks are ordinary Python: no prompt can talk its way past them.
 
 from decimal import Decimal
 
+from orchestrator.audit import audit
+
 SPENDING_CAP = Decimal("1000")     # EUR per purchase, all stores together; changed only in code (D17)
 
 
@@ -46,12 +48,14 @@ def clean_store_attributes(attributes: dict) -> dict:
 def check_store_tool(name: str) -> None:
     """Refuse any store tool that is not on the allowlist."""
     if name not in STORE_TOOLS:
+        audit("guardrail", rule="store_tool_allowlist", tool=name)
         raise GuardrailError(f"Tool {name!r} is not on the store tool allowlist.")
 
 
 def check_llm_tool(name: str) -> None:
     """Refuse any tool call from the LLM other than the ones it is allowed to make."""
     if name not in LLM_TOOLS:
+        audit("guardrail", rule="llm_tool_allowlist", tool=name)
         raise GuardrailError(f"The LLM asked for tool {name!r}, which it is not allowed to use.")
 
 

@@ -8,6 +8,7 @@ from decimal import Decimal
 from agents.merchant_agent import create_agents
 from common.labels import offer_label
 from orchestrator.approval import approve, recheck_cart
+from orchestrator.audit import audit, new_request
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
 from orchestrator.guardrails import spending_cap_problem
@@ -97,6 +98,8 @@ def pay(cart, approval, agents):
 
 def handle(text):
     """Turn one request into printed recommendations."""
+    new_request()
+    audit("request", channel="cli", text=text)
     try:
         intent = parse_intent(text)
     except NeedsClarification as error:

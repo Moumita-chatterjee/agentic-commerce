@@ -15,6 +15,7 @@ import streamlit as st
 from agents.merchant_agent import create_agents
 from common.labels import markdown_safe, offer_label as plain_offer_label
 from orchestrator.approval import approve, recheck_cart
+from orchestrator.audit import audit, new_request, use_request
 from orchestrator.constraints import cart_within_budget
 from orchestrator.explainer import explain_top_offers
 from orchestrator.guardrails import spending_cap_problem
@@ -190,6 +191,8 @@ EXAMPLES = ["two white mice and a keyboard under 120 euros total",
 st.set_page_config(page_title="Agentic Commerce", page_icon="🛒", initial_sidebar_state="expanded")
 st.markdown(BANNER, unsafe_allow_html=True)       # our own fixed text only, never user or store text
 
+use_request(st.session_state.get("request_id"))     # every rerun continues the same request in the audit log
+
 if "messages" not in st.session_state:
     st.session_state.messages = []                   # the chat so far, as (role, text)
 if "pending" not in st.session_state:
@@ -309,6 +312,8 @@ if request:
             st.write(note)
     st.session_state.stage = None                    # a new request always takes the old buttons away
     text = f"{st.session_state.pending}. {request}" if st.session_state.pending else request
+    st.session_state.request_id = new_request()
+    audit("request", channel="web", text=text)
     with st.spinner("Understanding your request..."):
         answer, asked, intent = reply_to(text)
     st.session_state.pending = text if asked else None

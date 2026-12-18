@@ -2,10 +2,12 @@
 
 import json
 import logging
+import time
 
 from groq import Groq
 
 from common.schemas import Item, Offer
+from orchestrator.audit import audit
 from orchestrator.guardrails import LLM_TIMEOUT_SECONDS, clean_store_attributes, clean_store_text
 from orchestrator.intent_parser import MODEL
 
@@ -58,6 +60,7 @@ def build_explain_messages(item: Item, offers: list[Offer], priority: str) -> li
 
 def explain_top_offers(item: Item, offers: list[Offer], priority: str) -> str | None:
     """1-2 sentences on why offer 1 is first, or None if the LLM call fails."""
+    started = time.monotonic()
     try:
         response = Groq(timeout=LLM_TIMEOUT_SECONDS).chat.completions.create(
             model=MODEL,
@@ -65,7 +68,11 @@ def explain_top_offers(item: Item, offers: list[Offer], priority: str) -> str | 
             temperature=0,
         )
         text = response.choices[0].message.content
+        audit("llm_call", component="explainer", model=MODEL, ok=bool(text), item=item.query,
+              ms=round((time.monotonic() - started) * 1000))
         return text.strip() if text else None
     except Exception as error:
         logger.warning("explanation failed: %s", error)
+        audit("llm_call", component="explainer", model=MODEL, ok=False, item=item.query,
+              error=type(error).__name__, ms=round((time.monotonic() - started) * 1000))
         return None

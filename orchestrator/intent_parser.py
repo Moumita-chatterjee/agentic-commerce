@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from datetime import date
 from decimal import Decimal
 
@@ -10,6 +11,7 @@ from groq import BadRequestError, Groq
 from pydantic import ValidationError
 
 from common.schemas import ShoppingIntent
+from orchestrator.audit import audit
 from orchestrator.guardrails import (LLM_TIMEOUT_SECONDS, MAX_ITEMS_PER_REQUEST, SPENDING_CAP, GuardrailError,
                                      check_llm_tool)
 
@@ -108,14 +110,22 @@ SAFETY
 def call_llm(messages: list[dict]) -> dict:
     """Send the conversation to the LLM and return the record_intent arguments as a dict."""
     client = Groq(timeout=LLM_TIMEOUT_SECONDS)        # reads GROQ_API_KEY from the environment
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=messages,
-        tools=[RECORD_INTENT_TOOL],
-        tool_choice={"type": "function", "function": {"name": "record_intent"}},
-        temperature=0,
-    )
+    started = time.monotonic()
+    try:
+        response = client.chat.completions.create(
+            model=MODEL,
+            messages=messages,
+            tools=[RECORD_INTENT_TOOL],
+            tool_choice={"type": "function", "function": {"name": "record_intent"}},
+            temperature=0,
+        )
+    except Exception as error:
+        audit("llm_call", component="intent_parser", model=MODEL, ok=False, error=type(error).__name__,
+              ms=round((time.monotonic() - started) * 1000))
+        raise
     tool_calls = response.choices[0].message.tool_calls
+    audit("llm_call", component="intent_parser", model=MODEL, ok=True,
+          tool=tool_calls[0].function.name if tool_calls else None, ms=round((time.monotonic() - started) * 1000))
     if not tool_calls:
         raise GuardrailError("The LLM answered without calling record_intent.")
     check_llm_tool(tool_calls[0].function.name)       # M6: the LLM may only record an intent, nothing else
@@ -148,9 +158,12 @@ def parse_intent(text: str, today: date | None = None) -> ShoppingIntent:
             intent = ShoppingIntent.model_validate(arguments)
             problems = check_business_rules(intent, today)
             if problems:
+                audit("decision", kind="intent", result="rejected", problems=problems)
                 raise IntentRejected(problems)
             if intent.missing_info:
+                audit("decision", kind="intent", result="needs_clarification", questions=intent.missing_info)
                 raise NeedsClarification(intent.missing_info)
+            audit("decision", kind="intent", result="understood", intent=intent.model_dump(mode="json"))
             return intent
         except BadRequestError as error:
             if not is_tool_use_failed(error):
@@ -167,6 +180,7 @@ def parse_intent(text: str, today: date | None = None) -> ShoppingIntent:
                        "Call record_intent again with corrected arguments.",
         })
 
+    audit("decision", kind="intent", result="parse_error", attempts=MAX_ATTEMPTS)
     raise IntentParseError(f"no valid intent after {MAX_ATTEMPTS} attempts") from last_error
 
 

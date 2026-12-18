@@ -17,6 +17,14 @@ def approval_secret(monkeypatch):
     monkeypatch.setenv("APPROVAL_SECRET", "test-approval-secret-0123456789abcdef")
 
 
+@pytest.fixture(autouse=True)
+def audit_log(monkeypatch, tmp_path):
+    """Tests write their audit events to a temporary file, never to logs/audit.jsonl."""
+    path = tmp_path / "audit.jsonl"
+    monkeypatch.setenv("AUDIT_LOG", str(path))
+    return path
+
+
 @pytest.fixture
 def store_dbs(tmp_path):
     """Temporary copies of the three store databases, with no carts or orders yet:

@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from common.approval_tokens import sign_approval
 from common.schemas import Cart, Offer, StrictModel
+from orchestrator.audit import audit
 
 APPROVAL_TTL = timedelta(minutes=15)      # after this, the stores refuse the approval: approve again (D18)
 
@@ -19,8 +20,11 @@ class Approval(StrictModel):
 
 def approve(cart: Cart) -> Approval:
     """Record the user's yes for this cart as it is right now."""
-    return Approval(cart_id=cart.cart_id, content_hash=cart.content_hash,
-                    approved_at=datetime.now(timezone.utc))
+    approval = Approval(cart_id=cart.cart_id, content_hash=cart.content_hash,
+                        approved_at=datetime.now(timezone.utc))
+    audit("decision", kind="approval", cart_id=cart.cart_id, content_hash=cart.content_hash, total=cart.total,
+          offers=[f"{offer.store}:{offer.product_id}x{offer.quantity}" for offer in cart.offers])
+    return approval
 
 
 def offer_token(offer: Offer, approval: Approval) -> str:
@@ -67,7 +71,7 @@ async def recheck_cart(cart: Cart, approval: Approval | None, agents) -> list[st
             problems.append(f"Store {old.store.upper()} could not confirm {old.name}.")
         else:
             problems.extend(describe_changes(old, new))
-    if problems:
-        return problems
-    fresh_cart = Cart(cart_id=cart.cart_id, offers=fresh)
-    return check_approval(approval, fresh_cart)
+    if not problems:
+        problems = check_approval(approval, Cart(cart_id=cart.cart_id, offers=fresh))
+    audit("decision", kind="recheck", cart_id=cart.cart_id, ok=not problems, problems=problems)
+    return problems
