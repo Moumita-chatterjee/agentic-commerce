@@ -320,3 +320,46 @@ def test_every_llm_call_has_a_timeout(monkeypatch):
     parse_intent("a mouse")
     explainer.explain_top_offers(Item(query="mouse"), [make_offer("a", "A-101", "5.00")], "cheapest")
     assert [kwargs.get("timeout") for kwargs in seen] == [LLM_TIMEOUT_SECONDS, LLM_TIMEOUT_SECONDS]
+
+
+# --- 5. Abandoned reservations are released ---------------------------------------------------
+
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+import stripe
+
+from stores.server import STALE_AFTER, stripe_key
+
+
+def add_order(store, order_id, status, age, payment_intent_id="pi_fake"):
+    created_at = (datetime.now(timezone.utc) - age).isoformat(timespec="seconds")
+    with store.connect() as conn:
+        conn.execute("INSERT INTO carts (cart_id, items, shipping_cents, created_at) VALUES (?, '[]', 0, ?)",
+                     (f"cart-{order_id}", created_at))
+        conn.execute("INSERT INTO orders (order_id, cart_id, total_cents, status, payment_intent_id, approval_token,"
+                     " created_at) VALUES (?, ?, 100, ?, ?, 'token', ?)",
+                     (order_id, f"cart-{order_id}", status, payment_intent_id, created_at))
+
+
+def test_only_old_authorized_orders_count_as_abandoned(store_a):
+    """Fresh reservations, paid and cancelled orders are left alone (and Stripe is not even called)."""
+    add_order(store_a, "fresh", "authorized", timedelta(minutes=5))
+    add_order(store_a, "old-paid", "paid", timedelta(days=2))
+    add_order(store_a, "old-cancelled", "cancelled", timedelta(days=2))
+    assert store_a.cancel_stale_orders() == []
+    assert store_a.get_order("fresh")["status"] == "authorized"
+
+
+@pytest.mark.stripe
+def test_abandoned_reservation_is_cancelled_at_stripe_and_in_the_store(store_a):
+    cart = store_a.create_cart([{"product_id": "A-101", "quantity": 1}])
+    order = store_a.checkout(cart["cart_id"], store_cart_token("a", cart), cart["total"])
+    with store_a.connect() as conn:                                   # pretend the tab was closed long ago
+        old = (datetime.now(timezone.utc) - STALE_AFTER - timedelta(minutes=1)).isoformat(timespec="seconds")
+        conn.execute("UPDATE orders SET created_at = ? WHERE order_id = ?", (old, order["order_id"]))
+
+    assert store_a.cancel_stale_orders() == [order["order_id"]]
+    assert store_a.get_order(order["order_id"])["status"] == "cancelled"
+    intent = stripe.PaymentIntent.retrieve(order["payment_intent_id"], api_key=stripe_key())
+    assert intent.status == "canceled"                               # the card hold is released

@@ -30,6 +30,9 @@ mcp = MCPServer(f"store_{STORE_KEY}")
 
 load_dotenv(STORES_DIR.parent / ".env")      # the server is its own process: load the keys ourselves
 logging.getLogger("stripe").setLevel(logging.WARNING)      # keep Stripe's per-request logs out of the CLI
+logger = logging.getLogger(__name__)
+
+STALE_AFTER = timedelta(minutes=30)     # an authorized order nobody captured or cancelled by then is abandoned (M6)
 
 def connect() -> sqlite3.Connection:
     """Open the store database; rows behave like dicts (row["name"])"""
@@ -384,5 +387,26 @@ def cancel_payment(order_id: str) -> dict:
     return order_result(order, "cancelled")
 
 
+def cancel_stale_orders(now: datetime | None = None) -> list[str]:
+    """Release reservations nobody finished (M6): orders still 'authorized' after STALE_AFTER are cancelled.
+    This happens when a browser tab is closed while "Buy the rest anyway?" waits. Returns the cancelled ids."""
+    cutoff = ((now or datetime.now(timezone.utc)) - STALE_AFTER).isoformat(timespec="seconds")
+    with connect() as conn:
+        stale = [row["order_id"] for row in conn.execute(
+            "SELECT order_id FROM orders WHERE status = 'authorized' AND created_at < ?", (cutoff,))]
+    cancelled = []
+    for order_id in stale:
+        reply = cancel_payment(order_id)                       # retry-safe; Stripe releases the card hold
+        if reply.get("status") == "cancelled":
+            cancelled.append(order_id)
+        else:
+            logger.warning("could not cancel stale order %s: %s", order_id, reply.get("error"))
+    return cancelled
+
+
 if __name__ == "__main__":
+    try:
+        cancel_stale_orders()              # every start of a store cleans up its own abandoned reservations
+    except sqlite3.Error as error:         # a broken database must not stop the store from answering
+        logger.warning("stale order cleanup skipped: %s", error)
     mcp.run()
