@@ -226,5 +226,53 @@
       "priority": "cheapest",
       "missing_info": []
     }
+  },
+  {
+    "id": "feature-wattage",
+    "text": "a 65w usb-c charger",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "usb-c charger", "quantity": 1, "attributes": {"wattage": "65W"}}],
+      "budget": null,
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "feature-yes-no",
+    "text": "noise cancelling headphones",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "headphones", "quantity": 1, "attributes": {"noise_cancelling": "yes"}}],
+      "budget": null,
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "feature-capacity-words",
+    "text": "a 1.7 litre kettle",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "kettle", "quantity": 1, "attributes": {"capacity": "1.7L"}}],
+      "budget": null,
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
+  },
+  {
+    "id": "feature-layout",
+    "text": "a keyboard with US layout",
+    "today": "2026-12-14",
+    "expected": {
+      "items": [{"query": "keyboard", "quantity": 1, "attributes": {"layout": "US"}}],
+      "budget": null,
+      "deadline": null,
+      "priority": "cheapest",
+      "missing_info": []
+    }
   }
 ]

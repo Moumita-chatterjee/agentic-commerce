@@ -12,6 +12,7 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
 
+from common.attributes import normalize
 from common.schemas import Offer
 from orchestrator.audit import audit, redact
 from orchestrator.guardrails import (MAX_PRODUCTS_PER_SEARCH, MAX_TOOL_CALLS_PER_AGENT, GuardrailError,
@@ -36,11 +37,9 @@ async def call_tool(session, name, arguments):
     return json.loads(result.content[0].text)
 
 def matches_attributes(product_attributes, wanted):
-    """True if the product has every wanted attribute with the same value."""
-    for key, value in wanted.items():
-        if product_attributes.get(key) != value:                      # if the product's value for this key is different from the wanted value
-            return False
-    return True
+    """True if the product has every wanted attribute with the same value (ignoring case and spaces, D21)."""
+    have = {normalize(key): normalize(value) for key, value in product_attributes.items()}
+    return all(have.get(normalize(key)) == normalize(value) for key, value in wanted.items())
 
 class MerchantAgent:
     """Talks to one store's MCP server and turns its data into offers."""

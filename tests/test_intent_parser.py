@@ -129,3 +129,11 @@ def test_rule_problem_comes_before_missing_info(monkeypatch):
     monkeypatch.setattr(intent_parser, "call_llm", fake_llm([vague_and_too_many], seen))
     with pytest.raises(IntentRejected):
         parse_intent("500 things for my kitchen", today=TODAY)
+
+
+def test_prompt_lists_every_store_feature():
+    from datetime import date
+    from common.attributes import ATTRIBUTES
+    from orchestrator.intent_parser import build_system_prompt
+    prompt = build_system_prompt(date(2026, 12, 14))
+    assert all(f"- {key}:" in prompt for key in ATTRIBUTES)

@@ -14,6 +14,11 @@ from tests.helpers import token_for_offer
     ({"color": "white"}, {"color": "black"}, False),    # wrong colour
     ({"length": "1m"},   {"color": "black"}, False),    # product has no colour at all
     ({"color": "white"}, {},                 True),     # user wants nothing special
+    ({"wattage": "65W"}, {"wattage": "65w"}, True),     # case does not matter (D21)
+    ({"layout": "US"},   {"layout": "us"},   True),
+    ({"capacity": "1.7L"}, {"capacity": "1.7 L"}, True),  # spaces do not matter
+    ({"color": "black"}, {"color": "red"},   False),    # but a different value still fails
+    ({"capacity": "1L"}, {"capacity": "1.7L"}, False),
 ])
 
 def test_matches_attributes(product_attributes, wanted, expected):
@@ -141,3 +146,12 @@ async def test_cancel_after_authorize_releases(store_dbs):
     reply = await agent.cancel(order["order_id"])
 
     assert reply["status"] == "cancelled"
+
+
+def test_every_catalog_feature_is_in_the_shared_vocabulary():
+    """A new product can't quietly use a feature name the parser doesn't know (D21)."""
+    from common.attributes import ATTRIBUTES
+    from stores import catalog_data
+    used = {key for value in vars(catalog_data).values() if isinstance(value, (list, tuple))
+            for product in value if isinstance(product, dict) for key in product.get("attributes", {})}
+    assert used and used <= set(ATTRIBUTES)

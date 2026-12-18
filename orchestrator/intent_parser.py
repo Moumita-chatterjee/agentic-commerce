@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from groq import BadRequestError, Groq
 from pydantic import ValidationError
 
+from common.attributes import ATTRIBUTES
 from common.schemas import ShoppingIntent
 from orchestrator.audit import audit
 from orchestrator.guardrails import (LLM_TIMEOUT_SECONDS, MAX_ITEMS_PER_REQUEST, SPENDING_CAP, GuardrailError,
@@ -57,7 +58,8 @@ RECORD_INTENT_TOOL = {
 
 
 def build_system_prompt(today: date) -> str:
-    """System prompt for the intent parser, with today's date filled in."""
+    """System prompt for the intent parser, with today's date and the store feature vocabulary filled in."""
+    feature_lines = "\n".join(f"    - {key}: {how}" for key, how in ATTRIBUTES.items())
     return f"""You extract shopping requests into a structured intent.
 Always answer by calling the record_intent tool. Never answer in plain text.
 
@@ -69,8 +71,10 @@ ITEMS
   as it would appear in a product name. Examples: "mouse" (not "mice"),
   "usb-c cable", "kettle", "headphones", "power bank".
 - quantity: a whole number, 1 if the user does not say.
-- attributes: only features the user explicitly asks for, as lowercase keys
-  and values, e.g. "color": "black", "length": "2m", "wattage": "65W".
+- attributes: only features the user explicitly asks for, using ONLY these keys,
+  with the value written as shown:
+{feature_lines}
+  A feature not in this list goes into the query instead, or is left out.
   Use an empty object if none are mentioned. Never guess attributes.
 
 BUDGET
